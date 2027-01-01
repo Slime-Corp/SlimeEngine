@@ -98,4 +98,4 @@ back. It concerns every crate that reads a file from outside the program, and wh
 - [A save's file, and what an update keeps](save-files.md): when a save is refused and set aside
 - [Documents: text, binary, versions, bounds](serialization.md) and [Scenes](scenes.md): their limits
 - [The asset pipeline](cooking.md): what the cooker and the cooked data's readers check
-- [Errors, logs, assertions, panics and crash reports](errors.md)
+- [Errors, logs, assertions and panics](errors.md), and [crash reports](crash-reports.md)

@@ -103,4 +103,4 @@ It takes the notice's place by version 0.14, at [Stage 11](../../ROADMAP.md#stag
   the engine's logo, which is under none of these licences
 - [The toolchain, dependencies and their licences](dependencies.md): which licences a dependency may have
 - [uwui's repository, licence, launch and names](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/public.md): its contributions, and its logo
-- [Errors, logs and crash reports](errors.md): nothing leaves the user's machine but by their choice
+- [Crash reports](crash-reports.md): nothing leaves the user's machine but by their choice

@@ -1,18 +1,12 @@
 //! The last lines of the log, kept for the tools that read them through the development channel.
 
 use std::collections::VecDeque;
-use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use slime_channel::LogLine;
 use slime_channel::page::{Page, Pager, cut};
-use tracing::{Metadata, Subscriber};
-use tracing_subscriber::filter::{FilterExt as _, LevelFilter, filter_fn};
-use tracing_subscriber::fmt::MakeWriter;
-use tracing_subscriber::layer::Filter;
-use tracing_subscriber::registry::LookupSpan;
-use tracing_subscriber::{EnvFilter, Layer};
+
+use crate::kept_lines::{Keeper, keep_for};
 
 /// How many lines are kept: the oldest go first.
 const KEPT: usize = slime_channel::MAX_LOG_LINES;
@@ -20,33 +14,10 @@ const KEPT: usize = slime_channel::MAX_LOG_LINES;
 /// The lines kept, each with its number and whether it was cut, and the number of the last one.
 static LINES: Mutex<(u64, VecDeque<LogLine>)> = Mutex::new((0, VecDeque::new()));
 
-/// Whether the log's lines are kept: only in a run that listens, since each event is then formatted
+/// Keeps the log's lines from now on: only in a run that listens, since each event is then formatted
 /// twice.
-static KEEPING: AtomicBool = AtomicBool::new(false);
-
-/// Keeps the log's lines from now on.
 pub(crate) fn keep_from_now() {
-    if !KEEPING.swap(true, Ordering::Relaxed) {
-        // Each place that logs remembers which layers take its events.
-        tracing::callsite::rebuild_interest_cache();
-    }
-}
-
-/// The layer that keeps the lines that `filter` lets through, while they are kept.
-pub(crate) fn layer<S>(filter: EnvFilter) -> impl Layer<S>
-where
-    S: Subscriber + for<'a> LookupSpan<'a>,
-{
-    // Told on, or the libraries would make each of their most verbose records for it to be dropped.
-    let most = Filter::<S>::max_level_hint(&filter).unwrap_or(LevelFilter::TRACE);
-    let kept = move |of: &Metadata<'_>| *of.level() <= most && KEEPING.load(Ordering::Relaxed);
-    let keeping = filter_fn(kept).with_max_level_hint(most);
-    tracing_subscriber::fmt::layer()
-        .with_writer(Kept)
-        .with_ansi(false)
-        .without_time()
-        .log_internal_errors(false)
-        .with_filter(keeping.and(filter))
+    keep_for(Keeper::Tools);
 }
 
 /// What a line takes in JSON besides its text, at most: its number, its fields' names, the mark of
@@ -81,7 +52,7 @@ fn page_of(lines: &VecDeque<LogLine>, after: u64, page: Page) -> (Vec<LogLine>, 
 
 /// Keeps `text`'s lines, each numbered one more than the last, each cut to
 /// [`MAX_LOG_LINE`](slime_channel::MAX_LOG_LINE) bytes, on a character's boundary.
-fn keep(text: &str) {
+pub(crate) fn keep(text: &str) {
     let mut lines = LINES.lock().unwrap_or_else(PoisonError::into_inner);
     for line in text.lines().filter(|line| !line.is_empty()) {
         lines.0 += 1;
@@ -108,37 +79,6 @@ fn cut_to(line: &str, bytes: usize) -> (&str, bool) {
         end -= 1;
     }
     (&line[..end], true)
-}
-
-/// What the log's layer writes its events into, to keep them.
-pub(crate) struct Kept;
-
-/// One event, as the log formats it, kept once it is written whole.
-pub(crate) struct Event(Vec<u8>);
-
-impl<'a> MakeWriter<'a> for Kept {
-    type Writer = Event;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        Event(Vec::new())
-    }
-}
-
-impl io::Write for Event {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Drop for Event {
-    fn drop(&mut self) {
-        keep(&String::from_utf8_lossy(&self.0));
-    }
 }
 
 #[cfg(test)]
@@ -186,7 +126,12 @@ mod tests {
     /// logged before too.
     #[test]
     fn the_log_is_kept_once_the_run_listens() {
+        use tracing::Subscriber as _;
+        use tracing_subscriber::EnvFilter;
+        use tracing_subscriber::filter::LevelFilter;
         use tracing_subscriber::layer::SubscriberExt as _;
+
+        use crate::kept_lines::layer;
         let _alone = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
         let subscriber = tracing_subscriber::registry().with(layer(EnvFilter::new("info")));
         assert_eq!(subscriber.max_level_hint(), Some(LevelFilter::INFO));

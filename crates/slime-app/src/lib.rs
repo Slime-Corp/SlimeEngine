@@ -7,6 +7,7 @@ mod app;
 mod channel;
 mod context;
 mod controls;
+mod crashes;
 mod diagnostics;
 mod drawing;
 mod editing;
@@ -14,6 +15,7 @@ mod error;
 mod game;
 mod host_clock;
 mod interface;
+mod kept_lines;
 #[cfg(feature = "development")]
 mod log_lines;
 #[cfg(all(
@@ -32,6 +34,7 @@ pub use app::run_editor;
 pub use app::{AppConfig, run};
 pub use context::Context;
 pub use controls::{Button, Controls};
+pub use crashes::{CrashReports, keep_crash_reports};
 pub use diagnostics::{DEFAULT_LOG_FILTER, LOG_ENV_VAR, init_diagnostics, since_start};
 pub use drawing::{InterfaceImage, InterfaceRenderer};
 #[cfg(feature = "development")]

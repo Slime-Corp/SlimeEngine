@@ -2945,6 +2945,7 @@ name = "slime-app"
 version = "0.6.0"
 dependencies = [
  "ctrlc",
+ "libc",
  "nu-ansi-term",
  "png",
  "rustix 1.1.7",

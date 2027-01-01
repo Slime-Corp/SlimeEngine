@@ -104,7 +104,7 @@ Stages are ordered by dependency. They overlap in practice, and carry no dates o
 The window, its viewports, handles, Play, hierarchy, tabs and layouts are built, and so are the levels of several files. Left, each in its file:
 
 1. Beside any other milestone, since they draw no new panel: [some of a level's files](plan/m6c.6a2b.md), [what the editor does not know](plan/m6c.6a3.md),
-   [the merge tool of levels](plan/m6c.m.md), [the hierarchy's search](plan/m6c.q3.md), [crash reports](plan/m6c.q4c.md).
+   [the merge tool of levels](plan/m6c.m.md), [the hierarchy's search](plan/m6c.q3.md).
 2. After the editor's port onto uwui, in this order: [its look](plan/m6c.l.md), [the inspector](plan/m6c.5f.md), [links between files](plan/m6c.6b.md),
    [building from a kit](plan/m6c.7.md), [the exit rehearsal](plan/checkpoint-b.md), [panels dragged to dock](plan/m6c.8.md), [the audit](plan/m6c.q5.md),
    [release 0.7](plan/m6c.9.md). [The editor at the display's rate](plan/m6c.q2f.md) says at its start whether it waits for the port.

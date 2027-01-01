@@ -2148,6 +2148,7 @@ name = "slime-app"
 version = "0.6.0"
 dependencies = [
  "ctrlc",
+ "libc",
  "nu-ansi-term",
  "rustix 1.1.7",
  "slime-channel",

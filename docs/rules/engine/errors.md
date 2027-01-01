@@ -1,8 +1,8 @@
-# Errors, logs, assertions, panics and crash reports
+# Errors, logs, assertions and panics
 
 Concerns: `crates/slime-app/src/diagnostics.rs`, `crates/slime-app/src/error.rs`, `crates/slime-*/src/error.rs`
 
-How the engine's crates, `slime-*`, tell what went wrong: to their caller, in the log, and after a crash. uwui's crates have
+How the engine's crates, `slime-*`, tell what went wrong: to their caller and in the log. What a crash leaves is [apart](crash-reports.md). uwui's crates have
 [a page of their own](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/errors.md). What an error or a panic does to a game that runs is in [The run](main-loop.md).
 
 ## Errors
@@ -58,14 +58,6 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 
 ## Not built yet
 
-- **A crash leaves a report on the user's machine,** at [M6c.Q4c](../../plan/m6c.q4c.md). The
-  editor and the games write a text file in the user's state directory: the panic's message and backtrace, the program's
-  version, the system and the machine, the GPU and its driver, the last lines of the log; the user's home directory is
-  written `~`. The next start says where the report is. No dependency is added for it. Until then, a panic is only logged.
-  ([ADR-0176](../../adr/0176-fuzzing-and-crash-reports.md))
-- **The editor's reports go beyond panics,** at the same milestone: they catch the crashes that are not panics too, and
-  count the hours of use. ([ADR-0215](../../adr/0215-the-engine-measured-against-the-market.md),
-  [ADR-0220](../../adr/0220-the-roadmap-reshaped-by-the-market.md))
 - **Nothing leaves the machine but by the user's choice,** offered from version 0.14; until then, testers send their reports
   by hand. Reports and hours of use are then sent anonymous; the user sees what leaves, and can stop it. The editor asks at
   its first start: it says what the data serves, and shows yes as the choice recommended. After a crash, it offers to send
@@ -77,6 +69,7 @@ How the engine's crates, `slime-*`, tell what went wrong: to their caller, in th
 
 ## See also
 
+- [Crash reports and the hours of use](crash-reports.md)
 - [Lints, unsafe and panics](lints.md): why a panic outside tests is an `expect` that says why
 - [The files read and written](files-read.md): a damaged file gives an error, never a panic
 - [uwui's errors and open enumerations](https://github.com/Slime-Corp/uwui/blob/main/docs/rules/errors.md): what the engine does with a case of uwui's that it does not know
