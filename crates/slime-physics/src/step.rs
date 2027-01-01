@@ -951,7 +951,7 @@ mod tests {
     fn a_part_is_held_along_sixteen_directions_at_most() {
         // Spikes, each of another height: a crate that is in them touches the sides of some four hundred.
         let heights: Vec<f32> = (0..33 * 33)
-            .map(|rank| (rank * rank * 7919 % 1009) as f32 * 1e-4)
+            .map(|rank: u64| (rank * rank * 7919 % 1009) as f32 * 1e-4)
             .collect();
         let ground = Ground {
             position: DVec3::new(-0.8, 0.0, -0.8),

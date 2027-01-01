@@ -250,11 +250,12 @@ fn speed(body: &slime_physics::Body) -> f64 {
 }
 
 #[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "long unoptimised: `cargo test --release` runs it"
+)]
 fn heaps_come_to_rest_on_hills() {
     for (spacing, steepest) in [(1.0_f32, 0.5), (4.0, 0.3), (0.2, 0.5)] {
-        if cfg!(debug_assertions) && spacing < 1.0 {
-            break;
-        }
         let mut random = Random(7);
         let count = (60.0 / spacing) as usize + 1;
         let hills = Hills::new(&mut random, count, count, spacing, steepest);
@@ -348,7 +349,7 @@ fn nothing_goes_out_of_a_closed_room_of_triangles() {
             body.linear_velocity = DVec3::new(any(15.0), any(15.0), any(15.0));
             world.add(body).unwrap();
         }
-        for step in 0..600 {
+        for step in 0..if cfg!(debug_assertions) { 120 } else { 600 } {
             world.step(&walls);
             for (_, body) in world.bodies() {
                 let from = rotation.inverse() * (body.position - DVec3::Y * 4.0);
@@ -452,7 +453,8 @@ fn what_passes_beside_a_rock_is_not_touched() {
     let rocks = [1, 5].map(|cuts| on([closed(1.0, cuts, false).into()]));
     let mut random = Random(17);
     let (mut passed, mut struck) = (0, 0);
-    for rank in 0..if cfg!(debug_assertions) { 200 } else { 6_000 } {
+    let count = if cfg!(debug_assertions) { 200 } else { 6_000 };
+    for rank in 0..count {
         let mut any = |most: f64| {
             DVec3::new(
                 random.within(most),
@@ -499,13 +501,17 @@ fn what_passes_beside_a_rock_is_not_touched() {
         }
     }
     assert!(
-        passed.min(struck) > 50,
+        passed.min(struck) > count / 10,
         "{passed} passed and {struck} struck"
     );
 }
 
 /// A plate far wider than the triangles, which touches hundreds of them. Under loads six times heavier than it, it trembles, as on a slab.
 #[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "long unoptimised: `cargo test --release` runs it"
+)]
 fn a_plate_on_triangles_bears_what_lies_on_it() {
     for (mass, trembles) in [(10.0, 0.002), (50.0, 0.3)] {
         let mut world = world();
