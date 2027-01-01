@@ -936,7 +936,9 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
   It turns by radians a step: the end goes up by its speed, so nothing pushes it, and is carried around instead, for what something touches is turned by one spin for the whole step (`spin_held`, `src/step.rs`). On a ground its middle stays over; through a slab, 390 go. To turn it
   sub-step by sub-step would change every world. Followed at step 2.
 - **A very wide body over fine triangles takes a whole step to itself:** a plate of 200 m that spins on hills of 1 m cells takes 0.3 s a step, and up to 4 s. It touches tens of thousands of triangles, of which each is looked at, then kept only if it pushes. No game has any. Followed at step 4.
-- **The bodies on a ground cost more than on a slab,** for they find what holds them again at each step (`src/footing.rs`), even at rest. Followed at step 4, with bodies at rest that cost nothing.
+- **The bodies on a ground cost more than on a slab, and [than in Jolt](measurements.md#m75a5-grounds-beside-jolt-ryzen-7-7800x3d):** 1.6 times on hills on one thread, twice on eight, for they find what holds them again at each step (`src/footing.rs`), even at rest. 2,000 awake on hills are over the budget by 41 %.
+  Followed at step 4, with bodies at rest that cost nothing; what still moves then is to be measured again.
+- **A ray on a ground costs 13 to 45 % more than in Jolt** (`src/ground.rs`): each triangle is asked in `f64`, one after the other, so that none passes between two. A car's four still take under half of its sub-step. Followed at step 4.
 - **A list of triangles takes three times the memory that it does in Jolt,** 45 bytes a triangle for 16, and heights five times, 7.4 for 1.5: Jolt packs corners and boxes in fewer bits, and heights in 8, which moves them by up to half a millimetre in hills of 30 cm. No game asks for better yet.
 - **No check builds the reference beside Jolt** (`crates/slime-physics/reference`): it asks for C++ and a download by Nix. A change of the public API of `slime-physics` may break it until someone measures;
   its scenes are built by `tests/threads.rs`.

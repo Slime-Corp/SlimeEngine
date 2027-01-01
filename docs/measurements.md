@@ -7799,3 +7799,65 @@ What it says:
 - **The seals make the journal 15 % longer.**
 - **256 KiB of entries kept before a save** are some 1,500 steps of this kind, played again in some 13 ms.
 - Not measured: a quiet machine, a hard disk, Windows.
+
+## M7.5a5, grounds beside Jolt, Ryzen 7 7800X3D
+
+Commit `5add9b41`, on 2027-01-01, by `slime-physics-reference`, with the tools and versions of [M7.5a2](#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d). The machine was quiet: other programs took 0.43 of a core at most. Each figure is the median of five runs, in turns with Jolt's, which has
+places in double precision, as `slime-physics` has them.
+
+What a ground of 999,698 triangles takes, on one thread: 708 by 708 heights, or the same triangles as a list. The memory is read as the program's `grounds` says.
+
+| Ground | Library | Made in | Kept in | Bytes a triangle |
+|---|---|---|---|---|
+| Heights | `slime-physics` | 36 ms | 7.4 MB | 7.4 |
+| | Jolt | 20 ms | 1.5 MB | 1.5 |
+| A list | `slime-physics` | 363 ms | 44.7 MB | 45 |
+| | Jolt | 430 ms | 15.7 MB | 16 |
+
+A step of 2,000 boxes in heaps of five, microseconds, usual / worst as M7.5a2 tells them. *Slab* is the large world of M7.5a2, with its 18,000 walls; *level* is the same, its floor a million level triangles; *hills* are a million triangles that rise by 30 cm at most from one corner to the next, without walls, given by their heights, then as a list.
+
+| Scene | Threads | `slime-physics` | Jolt | `slime-physics`, falling | Jolt, falling |
+|---|---|---|---|---|---|
+| Slab | 1 | 1,622 / 1,693 | 2,010 / 2,079 | 1,676 / 2,115 | 2,161 / 3,203 |
+| | 8 | 392 / 493 | 426 / 478 | 444 / 667 | 466 / 595 |
+| Level | 1 | 2,204 / 2,319 | 2,071 / 2,205 | 2,489 / 3,110 | 2,266 / 3,474 |
+| | 8 | 518 / 597 | 407 / 443 | 531 / 785 | 428 / 572 |
+| Hills | 1 | 3,033 / 3,157 | 1,932 / 2,077 | 2,792 / 3,538 | 2,120 / 3,541 |
+| | 8 | 769 / 932 | 392 / 424 | 762 / 1,020 | 402 / 579 |
+| Hills, a list | 1 | 3,047 / 3,168 | 1,935 / 2,060 | 2,820 / 3,527 | 2,133 / 3,538 |
+| | 8 | 765 / 925 | 389 / 426 | 773 / 939 | 401 / 585 |
+
+Rays on the hills, as [M7.5a4](#m75a4-rays-beside-jolt-ryzen-7-7800x3d) asks them, 10,000 of each, nanoseconds a ray:
+
+| Rays | Asked | `slime-physics` | Jolt |
+|---|---|---|---|
+| A wheel's | the nearest | 510 | 429 |
+| | whether there is any | 454 | 317 |
+| | all | 498 | 442 |
+| Level | the nearest | 435 | 324 |
+| | whether there is any | 354 | 294 |
+| | all | 554 | 464 |
+| Down | the nearest | 512 | 430 |
+| | whether there is any | 458 | 317 |
+| | all | 504 | 446 |
+
+A car's four rays, the nearest of each, take 1.78 µs on the hills, and 1.09 on the slab.
+
+Worlds without a ground, before (`cd5ea7a1`) and after, microseconds, usual / worst:
+
+| Scene | 1 thread, before | 1 thread, after | 8 threads, before | 8 threads, after |
+|---|---|---|---|---|
+| Boxes | 1,627 / 1,708 | 1,622 / 1,693 | 395 / 506 | 392 / 493 |
+| A third of balls | 1,782 / 2,396 | 1,762 / 2,601 | 526 / 661 | 526 / 649 |
+| A third of stools | 2,661 / 3,513 | 2,672 / 3,524 | 680 / 1,122 | 678 / 1,132 |
+| Loose | 799 / 844 | 790 / 833 | 223 / 294 | 220 / 280 |
+
+What it says:
+
+- **Bodies on hills take 1.6 times what they do in Jolt on one thread, and twice on eight;** on level triangles, 6 and 27 % more. What holds a body on a ground is found anew at each step.
+- **2,000 awake on hills are over their budget:** 1.1 ms on a Ryzen 7 5800X is 0.66 here, by the 1.66 between the two that M7.5a2 takes. They take 41 % more at worst, and 54 % where they fall; on level triangles 10 % less, and 18 % more where they fall.
+- **A ground of a list is made in 16 % less time than in Jolt,** one of heights in 1.8 times as much, and they take three and five times the memory.
+- **A ray on a ground costs 13 to 45 % more than in Jolt.** A car's four take 23 % of its sub-step alone, and 42 % among thirty others.
+- **To look whether a part went into the ground** (`src/crossing.rs`) takes 1 % of a step on hills.
+- **Worlds without a ground** cost what they did, within 2 % at the usual step; the worst moves by more from one run to the next, by 9 % for balls on one thread.
+- Not measured: Jolt as it is built by default, 900 and 1,500 bodies on hills, balls and furniture on them, another processor.
