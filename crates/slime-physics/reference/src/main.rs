@@ -3,8 +3,11 @@
 //! Each line gives the scene, the library, its threads, what was timed, then in microseconds the median, the 99th percentile and the worst.
 //! A frame is lost by its worst step: the 99th percentile judges.
 //!
-//! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead, and `slime-physics-reference rays` times the rays of both.
+//! `slime-physics-reference standing <ours|jolt>` counts the heaps that fall instead, `slime-physics-reference rays` times the rays of both, and
+//! `slime-physics-reference grounds` what a ground of a million triangles takes to be made and to be kept: the memory is to be read with `MALLOC_MMAP_THRESHOLD_=65536`,
+//! with which what is freed leaves the program at once, and the times without it.
 
+mod grounds;
 #[expect(unsafe_code, reason = "Jolt is C++, called through a thin layer in C")]
 mod jolt;
 mod rays;
@@ -41,7 +44,7 @@ struct Ours {
 
 impl Ours {
     fn new(scene: &Scene, threads: usize) -> Self {
-        let walls = Walls::new(scene.walls.iter().copied()).expect("walls well made");
+        let walls = scene.walls();
         let mut world = World::new(Settings::default()).expect("the usual settings");
         for (body, parts) in &scene.bodies {
             world.add(*body, parts).expect("a body well made");
@@ -161,6 +164,9 @@ fn main() {
     }
     if arguments.next_if_eq("rays").is_some() {
         return rays::run();
+    }
+    if arguments.next_if_eq("grounds").is_some() {
+        return grounds::run();
     }
     let library = arguments.next().unwrap_or_default();
     let threads = arguments.next().and_then(|count| count.parse().ok());

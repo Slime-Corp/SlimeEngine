@@ -1,4 +1,4 @@
-//! The same rays in both libraries, on one thread, in the large world once its heaps rest.
+//! The same rays in both libraries, on one thread, in the large world and on hills of a million triangles, once the heaps rest.
 
 use std::hint::black_box;
 use std::time::Instant;
@@ -7,7 +7,7 @@ use slime_math::DVec3;
 use slime_physics::{BodyId, Filter, Hit, Ray, Settings, Struck, Walls, World};
 
 use crate::jolt::{Found, Jolt, Question, Rays};
-use crate::scenes::{self, random};
+use crate::scenes::{self, Heights, Scene, random};
 
 /// How many rays of each kind, and how many times each is timed.
 const COUNT: usize = 10_000;
@@ -19,10 +19,11 @@ const SETTLING: usize = 90;
 /// a metre and a half high; from 100 m above, down to the ground and past it.
 const KINDS: [&str; 3] = ["wheel", "level", "down"];
 
-fn rays(kind: usize) -> Vec<Ray> {
+fn rays(kind: usize, ground: Option<&Heights>) -> Vec<Ray> {
     let ray = |rank: usize| {
         let number = |what: u64| random(1 + kind as u64, what, rank);
         let place = DVec3::new(number(0) * 110.0, 0.0, number(1) * 110.0);
+        let under = ground.map_or(0.0, |ground| ground.at(place.x, place.z));
         let (height, way) = match kind {
             0 => (0.5, DVec3::NEG_Y),
             1 => {
@@ -32,7 +33,7 @@ fn rays(kind: usize) -> Vec<Ray> {
             _ => (100.0, DVec3::NEG_Y * 200.0),
         };
         Ray {
-            from: place + DVec3::Y * height,
+            from: place + DVec3::Y * (under + height),
             way,
         }
     };
@@ -80,8 +81,15 @@ fn compare(kind: &str, rays: &[Ray], ours: &[Option<Hit>], jolts: &[Found]) {
 }
 
 pub fn run() {
-    let scene = scenes::named("large").expect("a scene of this name");
-    let walls = Walls::new(scene.walls.iter().copied()).expect("walls well made");
+    println!("rays\tquestion\tlibrary\tmedian, ns a ray\tworst\tmet");
+    for name in ["large", "hills"] {
+        println!("{name}:");
+        run_in(scenes::named(name).expect("a scene of this name"));
+    }
+}
+
+fn run_in(scene: Scene) {
+    let walls = scene.walls();
     let mut world = World::new(Settings::default()).expect("the usual settings");
     for (body, parts) in &scene.bodies {
         world.add(*body, parts).expect("a body well made");
@@ -96,14 +104,14 @@ pub fn run() {
         *body = rest;
     }
     let jolt = Jolt::new(&rested, 1);
+    let ground = rested.grounds.first();
 
-    println!("rays\tquestion\tlibrary\tmedian, ns a ray\tworst\tmet");
     let mut sight = world.look();
     let looks = time(1, || world.look_into(&mut sight));
     tell("none", "look", "ours", looks, 0);
     let filter = Filter::default();
     for (kind, name) in KINDS.into_iter().enumerate() {
-        let rays = rays(kind);
+        let rays = rays(kind, ground);
         let mut firsts = vec![None; COUNT];
         let nearest = time(COUNT, || {
             for (ray, first) in rays.iter().zip(&mut firsts) {
@@ -138,11 +146,11 @@ pub fn run() {
         }
         compare(name, &rays, &firsts, &found);
     }
-    car(&world, &walls);
+    car(&world, &walls, ground);
 }
 
 /// The four rays of a car, which do not see it, at each of its sub-steps, 960 a second: the car alone moves between two of them.
-fn car(world: &World, walls: &Walls) {
+fn car(world: &World, walls: &Walls, ground: Option<&Heights>) {
     let sight = world.look();
     let ids: Vec<BodyId> = world.bodies().map(|(id, _)| id).collect();
     let mut met = 0;
@@ -156,12 +164,16 @@ fn car(world: &World, walls: &Walls) {
                 ..Filter::default()
             };
             for (x, z) in [(-1.3, -0.8), (1.3, -0.8), (-1.3, 0.8), (1.3, 0.8)] {
+                let wheel = middle + DVec3::new(x, 0.0, z);
+                let under = ground.map_or(0.0, |ground| ground.at(wheel.x, wheel.z));
                 let ray = Ray {
-                    from: middle + DVec3::new(x, 0.0, z),
+                    from: wheel + DVec3::Y * under,
                     way: DVec3::new(0.01, -0.8, 0.02),
                 };
                 let hit = sight.nearest(walls, &ray, &filter).expect("a good ray");
-                met += u64::from(hit.is_some_and(|hit| hit.what == Struck::Wall(0)));
+                let is_ground =
+                    |hit: Hit| matches!(hit.what, Struck::Wall(0) | Struck::Ground { .. });
+                met += u64::from(hit.is_some_and(is_ground));
             }
         }
     });

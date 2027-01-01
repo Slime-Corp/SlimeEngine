@@ -203,7 +203,7 @@ pub enum Refused {
     Way,
     /// A rotation of no length, or too long, or that is not a number.
     Rotation,
-    /// A side, a length or a radius too short, too long, or that is not a number.
+    /// A side, a length, a radius or a cell too short, too long, or that is not a number.
     Size,
     /// A mass too small, too large, or that is not a number.
     Mass,
@@ -215,9 +215,15 @@ pub enum Refused {
     Pull,
     /// A step shorter than 0.1 ms or longer than 0.1 s.
     Step,
-    /// A body without a part.
+    /// A triangle that names a corner which is not there.
+    Corner,
+    /// A triangle too narrow to have a direction.
+    Flat,
+    /// Heights whose last row is not full.
+    Row,
+    /// A body without a part, a ground without a triangle.
     Empty,
-    /// More than two thousand million parts or walls.
+    /// More than two thousand million parts, walls or grounds, or too many triangles.
     Count,
 }
 
@@ -227,7 +233,7 @@ impl fmt::Display for Refused {
             Self::Position => "the position is not a number, or is too far",
             Self::Way => "the way goes nowhere, is not a number, or is too long",
             Self::Rotation => "the rotation has no length, or is not a number",
-            Self::Size => "half a side, half a length or a radius is not between 1 mm and 1 km",
+            Self::Size => "half a side, half a length, a radius or a cell is not between 1 mm and 1 km",
             Self::Mass => "the mass is not between a milligram and a million tonnes",
             Self::Velocity => "a velocity is not a number, or is too large",
             Self::Surface => {
@@ -235,8 +241,11 @@ impl fmt::Display for Refused {
             }
             Self::Pull => "the pull is not a number, or is too strong",
             Self::Step => "the step does not last between 0.1 ms and 0.1 s",
-            Self::Empty => "the body would have no part",
-            Self::Count => "there are too many parts or walls",
+            Self::Corner => "the triangle names a corner that is not there",
+            Self::Flat => "the triangle is flat, or too narrow",
+            Self::Row => "the last row of heights is not full",
+            Self::Empty => "the body would have no part, or the ground no triangle",
+            Self::Count => "there are too many parts, walls, grounds or triangles",
         })
     }
 }

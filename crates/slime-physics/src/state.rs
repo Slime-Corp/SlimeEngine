@@ -7,6 +7,7 @@ use crate::body::{
 };
 use crate::bounds::Bounds;
 use crate::contact::{Contact, WALL};
+use crate::footing::Footing;
 use crate::hash::Hash;
 use crate::matter::Matter;
 use crate::slots::Slots;
@@ -36,6 +37,8 @@ pub(crate) struct State {
     pub ranges: Vec<Bounds>,
     /// The shapes near each other, in the order of their [`Name`]s: those of the same two bodies follow each other.
     pub contacts: Vec<Contact>,
+    /// What held the bodies on grounds at the last step: those of a body follow each other.
+    pub footings: Vec<Footing>,
     /// The hash of the walls of the last step.
     pub walls: u64,
 }
@@ -116,6 +119,7 @@ impl State {
             pieces: Vec::new(),
             ranges: Vec::new(),
             contacts: Vec::new(),
+            footings: Vec::new(),
             walls: 0,
         }
     }
@@ -288,6 +292,7 @@ impl State {
         }
         self.contacts
             .retain(|contact| contact.part != slot && contact.other != slot);
+        self.footings.retain(|footing| footing.contact.part != slot);
         self.take_piece(rank);
         self.weigh_again(body);
         Ok(())
@@ -326,6 +331,11 @@ impl State {
                     contact.weaken(lighter);
                 }
             }
+            for Footing { contact, .. } in &mut self.footings {
+                if is_its(contact.part) {
+                    contact.weaken(lighter);
+                }
+            }
         }
     }
 
@@ -336,6 +346,8 @@ impl State {
         self.contacts.retain(|contact| {
             !is_its(contact.part) && (contact.wall().is_some() || !is_its(contact.other))
         });
+        self.footings
+            .retain(|footing| !is_its(footing.contact.part));
         let mut part = self.firsts[rank];
         while part != NO_PART {
             let rank = self.parts.rank(part);
@@ -363,6 +375,7 @@ impl State {
             pieces,
             ranges,
             contacts,
+            footings,
             walls,
         } = self;
         *pull = other.pull;
@@ -376,6 +389,7 @@ impl State {
         pieces.clone_from(&other.pieces);
         ranges.clone_from(&other.ranges);
         contacts.clone_from(&other.contacts);
+        footings.clone_from(&other.footings);
         *walls = other.walls;
     }
 
@@ -394,6 +408,7 @@ impl State {
             pieces,
             ranges,
             contacts,
+            footings,
             walls,
         } = self;
         let mut hash = Hash::new();
@@ -445,6 +460,13 @@ impl State {
         hash.word(contacts.len() as u64);
         for contact in contacts {
             contact.write(&mut hash);
+        }
+        // A world without a ground is told as before there were any.
+        if !footings.is_empty() {
+            hash.word(footings.len() as u64);
+            for footing in footings {
+                footing.write(&mut hash);
+            }
         }
         hash.finish()
     }

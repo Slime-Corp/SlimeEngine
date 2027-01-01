@@ -45,6 +45,17 @@ pub(crate) enum Kind {
 impl Kind {
     pub const ALL: [Self; 3] = [Self::Flat, Self::Long, Self::Ball];
 
+    /// That of a shape alone, on a ground.
+    pub fn on_ground(shape: &Turned) -> Self {
+        if shape.radius == 0.0 {
+            Self::Flat
+        } else if shape.is_ball() {
+            Self::Ball
+        } else {
+            Self::Long
+        }
+    }
+
     pub fn of(first: &Turned, second: &Turned) -> Self {
         if first.radius == 0.0 && second.radius == 0.0 {
             Self::Flat

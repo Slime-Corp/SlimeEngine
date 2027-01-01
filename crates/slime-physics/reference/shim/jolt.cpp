@@ -11,6 +11,8 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/PhysicsSettings.h>
@@ -94,13 +96,17 @@ struct World {
 
 extern "C" {
 
-World *jolt_new(uint32_t bodies, uint32_t threads, const float *pull) {
+static void begin() {
     static std::once_flag once;
     std::call_once(once, [] {
         RegisterDefaultAllocator();
         Factory::sInstance = new Factory();
         RegisterTypes();
     });
+}
+
+World *jolt_new(uint32_t bodies, uint32_t threads, const float *pull) {
+    begin();
     World *w = new World();
     if (threads <= 1) w->jobs = new JobSystemSingleThreaded(cMaxPhysicsJobs);
     else w->jobs = new JobSystemThreadPool(cMaxPhysicsJobs, cMaxPhysicsBarriers, int(threads) - 1);
@@ -158,6 +164,42 @@ void jolt_add(World *w, uint32_t id, const GivenBody *b, const GivenPart *parts,
     BodyInterface &bodies = w->system.GetBodyInterfaceNoLock();
     if (!bodies.CreateBodyWithID(BodyID(id, 0), s)) std::abort();
     bodies.AddBody(BodyID(id, 0), moves ? EActivation::Activate : EActivation::DontActivate);
+}
+
+static const Shape *kept(const Shape::ShapeResult &made) {
+    if (made.HasError()) std::abort();
+    made.Get()->AddRef();
+    return made.Get().GetPtr();
+}
+
+// Grounds as Jolt makes them unless told otherwise: heights kept in 8 bits, relative to those around.
+const Shape *jolt_heights(uint32_t columns, float spacing, const float *heights) {
+    begin();
+    return kept(HeightFieldShapeSettings(heights, Vec3::sZero(), Vec3(spacing, 1, spacing), columns).Create());
+}
+
+const Shape *jolt_mesh(const float *corners, uint32_t corner_count, const uint32_t *triangles, uint32_t triangle_count) {
+    begin();
+    VertexList places;
+    places.reserve(corner_count);
+    for (uint32_t i = 0; i < corner_count; ++i) places.push_back(Float3(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2]));
+    IndexedTriangleList ranks;
+    ranks.reserve(triangle_count);
+    for (uint32_t i = 0; i < triangle_count; ++i) ranks.push_back(IndexedTriangle(triangles[3 * i], triangles[3 * i + 1], triangles[3 * i + 2], 0));
+    return kept(MeshShapeSettings(std::move(places), std::move(ranks)).Create());
+}
+
+uint64_t jolt_ground_size(const Shape *ground) { return ground->GetStats().mSizeBytes; }
+
+void jolt_ground_free(const Shape *ground) { ground->Release(); }
+
+void jolt_lay(World *w, uint32_t id, const Shape *ground, const double *position, float friction) {
+    BodyCreationSettings s(ground, RVec3(Real(position[0]), Real(position[1]), Real(position[2])), Quat::sIdentity(), EMotionType::Static, STILL);
+    s.mFriction = friction;
+    s.mRestitution = 0;
+    BodyInterface &bodies = w->system.GetBodyInterfaceNoLock();
+    if (!bodies.CreateBodyWithID(BodyID(id, 0), s)) std::abort();
+    bodies.AddBody(BodyID(id, 0), EActivation::DontActivate);
 }
 
 // To be called once all is added.

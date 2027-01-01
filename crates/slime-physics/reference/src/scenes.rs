@@ -1,25 +1,123 @@
 //! The scenes, made once for both libraries.
 
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{Body, Part, Shape, Surface, Wall};
+use slime_physics::{Body, Ground, Part, Shape, Surface, Triangles, Wall, Walls};
 
 /// What a world is made of.
 pub struct Scene {
     pub walls: Vec<Wall>,
+    /// After the walls.
+    pub grounds: Vec<Heights>,
     /// Each with its parts.
     pub bodies: Vec<(Body, Vec<Part>)>,
 }
 
-pub const NAMES: [&str; 10] = [
-    "large", "balls", "stools", "modest", "handheld", "loose", "hill", "shapes", "fall", "small",
+pub const NAMES: [&str; 13] = [
+    "large", "level", "hills", "mesh", "balls", "stools", "modest", "handheld", "loose", "hill",
+    "shapes", "fall", "small",
 ];
 
-const SURFACE: Surface = Surface {
+pub const SURFACE: Surface = Surface {
     friction: 0.6,
     restitution: 0.0,
     // Jolt holds nothing from rolling: its bodies are slowed everywhere, or, as here, not at all.
     rolling: 0.0,
 };
+
+impl Scene {
+    pub fn walls(&self) -> Walls {
+        let grounds = self.grounds.iter().map(Heights::ground);
+        let walls = Walls::new(self.walls.iter().copied()).expect("walls well made");
+        walls.with_grounds(grounds).expect("grounds well made")
+    }
+}
+
+/// Heights at the corners of a square grid of cells, whose middle is above or under the origin.
+#[derive(Clone)]
+pub struct Heights {
+    pub columns: usize,
+    pub spacing: f32,
+    pub heights: Vec<f32>,
+    /// Given as triangles in a list, not as heights.
+    pub is_listed: bool,
+}
+
+impl Heights {
+    /// A million triangles, less a few hundred, under the whole street; the highest of its corners that much over the lowest.
+    pub fn million(high: f64) -> Self {
+        let columns = 708;
+        let height = |rank| (high * random(9, 0, rank)) as f32;
+        Self {
+            columns,
+            spacing: 1.7,
+            heights: (0..columns * columns).map(height).collect(),
+            is_listed: false,
+        }
+    }
+
+    pub fn corner(&self) -> DVec3 {
+        let half = 0.5 * f64::from(self.spacing) * (self.columns - 1) as f64;
+        DVec3::new(-half, 0.0, -half)
+    }
+
+    /// How high it is there.
+    pub fn at(&self, x: f64, z: f64) -> f64 {
+        let from = (DVec3::new(x, 0.0, z) - self.corner()) / f64::from(self.spacing);
+        let (column, row) = (from.x.floor(), from.z.floor());
+        let (x, z) = (from.x - column, from.z - row);
+        let of = |right: usize, down: usize| {
+            let rank = (row as usize + down) * self.columns + column as usize + right;
+            f64::from(self.heights[rank])
+        };
+        let (first, last) = (of(0, 0), of(1, 1));
+        if z >= x {
+            first + z * (of(0, 1) - first) + x * (last - of(0, 1))
+        } else {
+            first + x * (of(1, 0) - first) + z * (last - of(1, 0))
+        }
+    }
+
+    /// Its corners, and the triangles between them, by their ranks.
+    pub fn listed(&self) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+        let place = |rank: usize| {
+            let along = |cell: usize| cell as f32 * self.spacing;
+            let (column, row) = (rank % self.columns, rank / self.columns);
+            Vec3::new(along(column), self.heights[rank], along(row))
+        };
+        let cells = (0..self.heights.len()).filter(|rank| {
+            rank % self.columns + 1 < self.columns && rank / self.columns + 1 < self.columns
+        });
+        let triangles = cells.flat_map(|rank| {
+            let of = |right: usize, down: usize| (rank + right + down * self.columns) as u32;
+            [
+                [of(0, 0), of(0, 1), of(1, 1)],
+                [of(0, 0), of(1, 1), of(1, 0)],
+            ]
+        });
+        (
+            (0..self.heights.len()).map(place).collect(),
+            triangles.collect(),
+        )
+    }
+
+    pub fn triangles(&self) -> Triangles {
+        if self.is_listed {
+            let (corners, triangles) = self.listed();
+            Triangles::new(&corners, &triangles).expect("triangles well made")
+        } else {
+            Triangles::from_heights(self.columns, self.spacing, &self.heights)
+                .expect("heights well made")
+        }
+    }
+
+    fn ground(&self) -> Ground {
+        Ground {
+            position: self.corner(),
+            surface: SURFACE,
+            ..self.triangles().into()
+        }
+    }
+}
 
 /// A number between −0.5 and 0.5, always the same for the same three, the kind below 4.
 pub fn random(draw: u64, kind: u64, rank: usize) -> f64 {
@@ -182,7 +280,29 @@ fn hill(count: usize, side: usize) -> Scene {
             (body, vec![part(boxed(SIZES[rank % 3]))])
         })
         .collect();
-    Scene { walls, bodies }
+    Scene {
+        walls,
+        grounds: Vec::new(),
+        bodies,
+    }
+}
+
+/// These heaps, their floor hills of a million triangles, a little lower than a stair from one corner to the next.
+fn on_hills(count: usize) -> Scene {
+    let hills = Heights::million(0.3);
+    let mut bodies = heaps(count, 0);
+    for heap in bodies.chunks_mut(5) {
+        let foot = heap[0].0.position;
+        let height = hills.at(foot.x, foot.z) + 0.05;
+        for (body, _) in heap {
+            body.position.y += height;
+        }
+    }
+    Scene {
+        walls: Vec::new(),
+        grounds: vec![hills],
+        bodies,
+    }
 }
 
 /// The scene of this name.
@@ -191,8 +311,23 @@ pub fn named(name: &str) -> Option<Scene> {
         // A large open world: 20,000 bodies of which 2,000 move.
         "large" => Scene {
             walls: street(18_000),
+            grounds: Vec::new(),
             bodies: heaps(2_000, 0),
         },
+        // The same, whose floor is a million triangles, all level.
+        "level" => {
+            let mut scene = named("large")?;
+            scene.walls.remove(0);
+            scene.grounds = vec![Heights::million(0.0)];
+            scene
+        }
+        // The same bodies on hills of a million triangles, given by their heights; then as a list.
+        "hills" => on_hills(2_000),
+        "mesh" => {
+            let mut scene = on_hills(2_000);
+            scene.grounds[0].is_listed = true;
+            scene
+        }
         // The same, a third of the bodies balls: what the trial of 2026-12-25 had.
         "balls" => with_balls(named("large")?),
         // The same, a third of the bodies stools, of five boxes each.
@@ -200,15 +335,18 @@ pub fn named(name: &str) -> Option<Scene> {
         // The same world, with the bodies in motion of a game whose lowest tier is the modest one, then the handheld one.
         "modest" => Scene {
             walls: street(18_500),
+            grounds: Vec::new(),
             bodies: heaps(1_500, 0),
         },
         "handheld" => Scene {
             walls: street(19_100),
+            grounds: Vec::new(),
             bodies: heaps(900, 0),
         },
         // Rubble for the image alone, against the walls of the same world.
         "loose" => Scene {
             walls: street(18_000),
+            grounds: Vec::new(),
             bodies: heaps(1_000, 0),
         },
         // The most that touches at once: 2,000 in one pit.
@@ -219,6 +357,7 @@ pub fn named(name: &str) -> Option<Scene> {
         "fall" => {
             let mut scene = Scene {
                 walls: street(18_000),
+                grounds: Vec::new(),
                 bodies: heaps(2_000, 0),
             };
             for (rank, (body, _)) in scene.bodies.iter_mut().enumerate() {
@@ -231,6 +370,7 @@ pub fn named(name: &str) -> Option<Scene> {
         // Two fighters' worth of loose things.
         "small" => Scene {
             walls: vec![floor(30.0)],
+            grounds: Vec::new(),
             bodies: heaps(20, 0),
         },
         _ => return None,

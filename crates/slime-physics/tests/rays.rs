@@ -266,6 +266,7 @@ fn known(
             [0, bodies[&body], place.unwrap()]
         }
         Struck::Wall(rank) => [1, walls[rank], 0],
+        Struck::Ground { ground, triangle } => [2, ground, triangle],
     }
 }
 
@@ -886,7 +887,7 @@ fn of_two_as_near_the_first_is_told_by_its_place() {
         let met = world.look().all(&nothing(), &down, &Filter::default());
         let bodies = met.unwrap().into_iter().map(|hit| match hit.what {
             Struck::Part { body, .. } => Some(body),
-            Struck::Wall(_) => None,
+            Struck::Wall(_) | Struck::Ground { .. } => None,
         });
         // From the left to the right: at -2, -1, 1 and 4.
         let order = [ids[0], ids[1], ids[1], ids[0]];
@@ -920,7 +921,7 @@ fn parts_a_hair_apart_come_in_the_same_order_far_from_the_origin() {
                 let hit = world.look().nearest(&nothing(), &down, &Filter::default());
                 match hit.unwrap().unwrap().what {
                     Struck::Part { body, .. } => order[usize::from(body == ids[1])],
-                    Struck::Wall(_) => panic!("there is no wall"),
+                    _ => panic!("there is no wall"),
                 }
             });
             assert_eq!(first[0], first[1], "{aside} at {far}");
