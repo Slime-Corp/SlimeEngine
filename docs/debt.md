@@ -928,8 +928,8 @@ What [`slime-physics`](../crates/slime-physics/README.md) lacks since M7.5a1. No
 - **A ray that begins in the seam of two boxes goes along it and meets neither:** more than 10 µm under their top and less from their sides. A crate at rest on tiles sinks by some 40 µm, so that a ray down from a corner of it that stands over a seam meets nothing.
   Begin it above, or lay the tiles as one ground, which has no seam.
 - **Thousands of kilometres from the origin, a ray that goes on from less than 10 µm of an edge may meet the same box again,** where its place is rounded, by up to 2 µm: 11 of 283,000 made for it at 10,000 km, 538 of 273,000 at 10 million; none at 10 km.
-- **On steep hills, a body may sink for a few steps,** by up to 14 cm at 5 m/s and 17 cm at 15, of 12,000 thrown on slopes of up to 60 degrees: most are thin rods or planks that fall across a crest or in a hollow while they spin. They come out by themselves.
-  A box wedged by two slopes as it falls may leap out of them, by 40 cm at 5 m/s. Followed at step 2.
+- **On steep hills, a body may sink for a few steps,** by up to 14 cm at 5 m/s and 19 cm at 15, of 9,000 thrown on slopes of up to 60 degrees: most are thin rods or planks that fall across a crest or in a hollow while they spin. They come out by themselves.
+  A box wedged by two slopes as it falls may leap out of them, by 56 cm at 5 m/s. Followed at step 2.
 - **A thin rod that spins fast around itself may glide with an end under what it touches,** a ground or a slab: thrown at a ground at 5 m/s, 188 arrows of 80 cm in 1,000 stay more than a centimetre deep for six steps, and the worst for 146, by up to 35 cm.
   It turns by radians a step: the end goes up by its speed, so nothing pushes it, and is carried around instead, for what something touches is turned by one spin for the whole step (`spin_held`, `src/step.rs`). On a ground its middle stays over; through a slab, 390 go. To turn it
   sub-step by sub-step would change every world. Followed at step 2.
