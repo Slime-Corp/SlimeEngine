@@ -4,8 +4,8 @@ The engine's own physics: bodies that fall, strike, slide and pile, a step at a 
 
 ## Status
 
-Begun. Bodies made of boxes, balls and capsules, moved by forces or never moving, on every core; grounds of triangles, listed or as heights on a grid; rays that say what a line meets. What comes, in five steps, is in
-[its milestones](../../docs/plan/m7.5a.md): hulls, shapes moved through the world to see what they would meet, thin walls that nothing passes, joints. No
+Begun. Bodies made of boxes, balls, capsules and hulls, moved by forces or never moving, on every core; grounds of triangles, listed or as heights on a grid; rays that say what a line meets. What comes, in five steps, is in
+[its milestones](../../docs/plan/m7.5a.md): shapes moved through the world to see what they would meet, thin walls that nothing passes, joints. No
 game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak meanwhile is in [the debt](../../docs/debt.md#physics).
 
 ## Role
@@ -18,7 +18,7 @@ game uses it before [M7.8](../../docs/plan/m7.8.md). What is missing or weak mea
 ## Entry points
 
 ```rust
-use slime_physics::{Body, Filter, Ground, Part, Ray, Settings, Shape, Struck, Surface, Triangles, Wall, Walls, World};
+use slime_physics::{Body, Filter, Ground, Hull, Part, Ray, Settings, Shape, Struck, Surface, Triangles, Wall, Walls, World};
 use slime_math::{DVec3, Quat, Vec3};
 
 // A floor whose top is at the height 0, and a table dropped from two metres above it: a board on two legs.
@@ -70,12 +70,19 @@ let hills = Ground { position: DVec3::new(-2.0, 0.0, -2.0), ..hills.into() };
 let walls = Walls::new([]).and_then(|none| none.with_grounds([hills])).map_err(|(_, refused)| refused)?;
 let hit = sight.nearest(&walls, &down, &filter)?.unwrap();
 assert!(matches!(hit.what, Struck::Ground { ground: 0, .. }));
+
+// A wedge thrown beside the table: the smallest shape around six points.
+let side = |z| [Vec3::new(0.0, 0.0, z), Vec3::new(0.6, 0.0, z), Vec3::new(0.6, 0.3, z)];
+let wedge = [side(0.0), side(0.4)].concat();
+let wedge = Part { shape: Shape::Hull(Hull::new(&wedge)?), mass: 8.0, ..Part::default() };
+world.add(Body { position: DVec3::new(4.0, 1.0, 0.0), ..Body::default() }, &[wedge])?;
 # Ok::<(), slime_physics::Refused>(())
 ```
 
 - `Body` and `Part`: where a body is and how it moves; what it is made of, one shape or several, each with its place in it, its mass and its surface.
 - `World`: `add`, `remove`, `set` and `body` its bodies; `parts`, `part`, `add_part`, `set_part` and `remove_part` what they are made of; `step` among some walls, or `step_on` a count of threads; `snapshot`, `restore` and `hash`; `look`, for a `Sight`.
 - `Walls`: built once, given to each step, of one world or of several, and to each question; `with_grounds` lays grounds among them.
+- `Hull`: the smallest convex shape around some points, for what is neither a box nor round. It is built once and shared. [The rules](../../docs/rules/engine/physics-hulls.md) say what it keeps of the points, and what holds it.
 - `Ground`: `Triangles`, a list or the heights of a grid, with their place and their surface. They are built once and shared by all that hold them. [The rules](../../docs/rules/engine/physics-grounds.md) say which side holds.
 - `Sight`: the bodies as they were when the world was looked at. `nearest`, `any` and `all` say what a `Ray` meets among them and some walls: a `Hit` names the body and its part, or the wall, or the ground and its triangle, the place, the
   direction of the surface and its kind. A `Filter` says what a question sees, by `Layers`, and which body asks.
@@ -85,7 +92,7 @@ The documentation of each item holds its contracts.
 
 ## How a step goes
 
-A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box, a segment for a capsule, a point for a ball.
+A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box, a segment for a capsule, a point for a ball. A hull is flat as a box is, with faces and edges of its own: `hull.rs`, whose corners `wrapping.rs` finds.
 
 `matter.rs` works out what the parts of a body weigh together: its centre of mass, and how hard it is to turn around each axis. The solver sees nothing else of them.
 
@@ -93,9 +100,10 @@ A shape (`shape.rs`) is seen as all that lies within a radius of a *core*: a box
 
 1. `near.rs`: which parts of unlike bodies are near each other. A part has a *range*, larger than itself, and is looked for again only once it leaves it;
    `bounds.rs` holds the tree of boxes that this asks.
-2. Where two shapes touch, each point found again from one step to the next: up to four between two boxes, `collide.rs`; one for a ball, two for a capsule, `round.rs`.
+2. Where two shapes touch, each point found again from one step to the next: up to four between two boxes, `collide.rs`; one for a ball, two for a capsule, `round.rs`, which asks `round_hull.rs` about a hull.
+   Between a hull and what is flat, `apart.rs` rules out most of those that do not touch, `faceted.rs` finds where the others do, and `bearing.rs` which of these places hold them.
    Those of two bodies that touch by the same two flat faces are then joined in one contact, or in two where four points do not hold them, `joined.rs`: a crate cut in eight lies as a crate.
-3. What holds bodies on grounds, found again from the triangles near each, whatever held it before: `footing.rs`, which asks `facet.rs` where a shape touches one triangle. It is solved with the contacts.
+3. What holds bodies on grounds, found again from the triangles near each, whatever held it before: `footing.rs`, which asks `facet.rs`, and for a hull `facet/hulls.rs`, where a shape touches one triangle. It is solved with the contacts.
 4. `colours.rs`: which contacts share no body, eight of which, with as many points, are then solved at once, in the registers of `wide.rs`, and many eights on as many threads.
 5. `solve.rs`: eight small sub-steps, in each of which every contact pushes once, and holds from sliding, from turning and, if it is round, from rolling.
 6. The bodies move, by what the sub-steps left them. One that touches nothing follows its parabola. One of which a part went into a ground is brought back over it: `crossing.rs`.
@@ -117,6 +125,7 @@ makes again. [The rules](../../docs/rules/engine/physics.md) that a change must 
 - `tests/round.rs`: balls and capsules that roll, stop, fall over, strike each other aside, bear and are borne.
 - `tests/piles.rs`: piles, a pyramid, a heap, far from the origin too.
 - `tests/parts.rs`: bodies of several shapes, beside the same bodies whole, holding others, and changed while they run.
+- `tests/hulls.rs`: what makes no hull; stones that spin, fall, rest and pile, on a slab and on hills; the corners of a box beside the box.
 - `tests/long.rs`: beams and plates that fall and spin, a floor in several pieces.
 - `tests/rays.rs`: what rays meet, beside how far from each shape they pass; where they begin; far from the origin; whatever the order in which things were added. `src/sight.rs` holds the test of the trees, beside every shape.
 - `tests/ground_rays.rs`: what rays meet on grounds, beside the function of the hills that they are aimed at.
@@ -141,7 +150,7 @@ target/double/release/slime-physics-reference standing ours  # how many heaps of
 target/double/release/slime-physics-reference rays           # the times of the same rays in both, and whether they meet the same
 ```
 
-`slime-physics-reference grounds` tells what a million triangles take to be built and kept. `src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), then [furniture](../../docs/measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d), then [rays](../../docs/measurements.md#m75a4-rays-beside-jolt-ryzen-7-7800x3d), then [grounds](../../docs/measurements.md#m75a5-grounds-beside-jolt-ryzen-7-7800x3d).
+`slime-physics-reference grounds` tells what a million triangles take to be built and kept. `src/scenes.rs` says what each scene is. The figures are in the measurements: [boxes](../../docs/measurements.md#m75a2-slime-physics-beside-jolt-ryzen-7-7800x3d), then [balls and capsules](../../docs/measurements.md#m75a3-balls-and-capsules-beside-jolt-ryzen-7-7800x3d), then [furniture](../../docs/measurements.md#m75a3b-bodies-of-several-shapes-beside-jolt-ryzen-7-7800x3d), then [rays](../../docs/measurements.md#m75a4-rays-beside-jolt-ryzen-7-7800x3d), then [grounds](../../docs/measurements.md#m75a5-grounds-beside-jolt-ryzen-7-7800x3d), then [hulls](../../docs/measurements.md#m75a6-hulls-beside-jolt-ryzen-7-7800x3d).
 
 ## Dependencies
 
