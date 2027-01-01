@@ -10,12 +10,14 @@ const LOG_LINES: usize = 200;
 
 /// How the run of `facts` ended, in a sentence's end.
 pub(super) fn ending(facts: &Facts) -> String {
-    match (facts.panicked, facts.insisted) {
-        (Some(after), _) => format!("ended by a panic, after {after} s"),
-        (None, Some(after)) => {
-            format!("was ended at once by a second termination signal, after {after} s")
-        }
-        (None, None) => "ended without a word".to_owned(),
+    if let Some(after) = facts.panicked {
+        format!("ended by a panic, after {after} s")
+    } else if let Some(caught) = &facts.caught {
+        format!("ended by a crash, after {} s", caught.after)
+    } else if let Some(after) = facts.insisted {
+        format!("was ended at once by a second termination signal, after {after} s")
+    } else {
+        "ended without a word".to_owned()
     }
 }
 
@@ -50,6 +52,9 @@ pub(super) fn text(facts: &Facts, path: &Path) -> String {
             "\nThe program was killed, crashed outside its own checks, ran out of memory, or the \
              machine stopped.\n{SYSTEMS_REPORT}\n"
         );
+    }
+    if let Some(caught) = &facts.caught {
+        let _ = write!(text, "\n{}{SYSTEMS_REPORT}\n", caught.text());
     }
     let panics = folder::panics(path);
     // Without one at its end, those that the run went on after.

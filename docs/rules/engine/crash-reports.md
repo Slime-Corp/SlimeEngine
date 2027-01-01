@@ -12,10 +12,19 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
   ends well. A folder that no run holds is a run that did not end well, however it ended: killed, crashed in a driver, out of memory, the machine stopped. Refused: a mark
   told live by its process's number, which the system gives again.
 - **A run that panics writes its report as it ends; the next start writes it for any other.** Checked by `crates/slime-app/tests/crashes.rs`, whose programs crash on purpose.
+- **A crash that is no panic is caught in the program itself (owner, 2027-01-01),** as it touches memory that it may not or as a library aborts: a few lines of `unsafe` that Linux calls at the signals of a
+  crash, and Windows at an exception that nothing handles, write what and where in files opened as the run started; the next start makes the report of them. Nothing runs before the crash. Refused: a second program that watches the
+  first, which costs memory and a start to each run; a library that writes a copy of the memory, which no person can read before giving it.
+- **What runs in a crashed program takes no lock, allocates nothing and cannot panic,** since another thread may hold the allocator's lock. Then the program ends as it would have: Rust still tells of a stack that
+  overflowed, and the system keeps its own report.
+- **A place is the name of a module's file and an offset in it,** never a path. `addr2line` names it with the same build. The piece of the stack from which the calls are read stays in the run's folder, which the next start
+  removes: the report never holds it.
+- **What escapes is told without its cause:** a program killed, for lack of memory too, a machine that stopped, and on Windows a *fast fail*, by which Rust's abort ends the program there and of which Windows tells no
+  one in it.
 - **The panic hook writes what it knows of the panic and nothing that can panic,** since a panic there aborts the process. Nothing waits for the disk while the program
   runs, nor reaches the editor's journal or a level.
 - **The next start says where the report is,** once: in the log, and, in the editor's window, in a notice that stays until the person closes it.
-- **A run that a tool started and that ends without a word is not reported nor counted:** Play and the MCP server stop a program that no longer answers by killing it, and see how it ended.
+- **A run that a tool started and that ends without a word is not reported nor counted:** Play and the MCP server stop a program that no longer answers by killing it, and see how it ended. One that crashed by itself is.
 
 ## What leaves the machine
 

@@ -24,7 +24,7 @@ O2 is done since 2026-12-30: [each family of an agent's requests is answered in 
 
 O3 is done since 2026-12-31: a windowed run's calls to its development channel are [tested in a compositor](rules/engine/compositors.md#the-checks-of-every-change).
 
-M6c.Q4, fuzzing and crash reports: [the readers of files are fuzzed](rules/engine/fuzzing.md) since 2026-12-31, and [the editor's journal loses no work](rules/engine/editor-recovery.md) since that day. What is left, [M6c.Q4c](plan/m6c.q4c.md), crash reports and the hours of use, is taken on the branch `m6c.q4c-crash-reports`; [the reports and the hours](rules/engine/crash-reports.md) are built since 2027-01-01, a crash without a panic told without its cause; whether and how to catch that cause waits for the owner.
+M6c.Q4, fuzzing and crash reports: [the readers of files are fuzzed](rules/engine/fuzzing.md) since 2026-12-31, and [the editor's journal loses no work](rules/engine/editor-recovery.md) since that day. What is left, [M6c.Q4c](plan/m6c.q4c.md), crash reports and the hours of use, is taken on the branch `m6c.q4c-crash-reports`; [the reports and the hours](rules/engine/crash-reports.md) are built since 2027-01-01, a crash without a panic caught in the program as the owner chose that day; what is left is its review, and the fuzz targets seen in CI's scheduled run.
 
 I1, the engine's own small parts, is done since 2026-12-31, in three milestones: [the engine writes KTX2 files, makes the identifiers of assets, computes tangents and reads TOML](rules/engine/independence.md). What comes after it is in [the roadmap](ROADMAP.md#the-engines-own-parts).
 

@@ -5,7 +5,8 @@
 //!
 //! - `run`, a line for each fact ([`Facts`]); the lock of `run.lock` says that the run lives;
 //! - `log-0` and `log-1`, the last lines of the log, one file begun again as the other is full;
-//! - `panic-<number>`, each of the last panics.
+//! - `panic-<number>`, each of the last panics;
+//! - what [`caught`](super::caught) writes of a crash that is no panic.
 
 use std::ffi::OsStr;
 use std::fmt::Write as _;
@@ -17,6 +18,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use slime_files::{HeldFile, HoldError};
+
+use super::caught::Caught;
 
 /// The name of the file of facts.
 const FACTS: &str = "run";
@@ -216,6 +219,8 @@ pub(super) struct Facts {
     pub(super) by_a_tool: bool,
     /// How many seconds it had lasted as a panic ended it.
     pub(super) panicked: Option<u64>,
+    /// The crash that was caught, if one was.
+    pub(super) caught: Option<Caught>,
     /// How many seconds it had lasted as a second termination signal ended it at once.
     pub(super) insisted: Option<u64>,
 }
@@ -223,7 +228,11 @@ pub(super) struct Facts {
 impl Facts {
     /// The facts that the folder `path` holds; none for those of a later version.
     pub(super) fn read(path: &Path) -> Option<Self> {
-        Self::of(&text_of(&path.join(FACTS)))
+        let facts = Self::of(&text_of(&path.join(FACTS)))?;
+        Some(Self {
+            caught: Caught::read(path),
+            ..facts
+        })
     }
 
     /// The facts of `text`, as [`Facts::read`] gives them.
@@ -258,7 +267,8 @@ impl Facts {
 
     /// The seconds that the run lasted, where it had the time to say so.
     pub(super) fn lasted(&self) -> Option<u64> {
-        self.panicked.or(self.insisted)
+        let caught = self.caught.as_ref().map(|caught| caught.after);
+        self.panicked.or(caught).or(self.insisted)
     }
 }
 

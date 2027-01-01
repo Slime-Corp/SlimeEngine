@@ -2,13 +2,15 @@
 //! (`docs/rules/engine/crash-reports.md`), in the *crash directory* of each program,
 //! `<the user's state directory>/<program>/crashes`:
 //!
-//! - `runs/<start>-<process>/`, a folder for each run that lives (`folder.rs`);
+//! - `runs/<start>-<process>/`, a folder for each run that lives (`folder.rs`), into which a crash
+//!   that is no panic is told too (`caught.rs`);
 //! - `crash-<start>-<process>.txt`, the reports, the newest (`report.rs`);
 //! - `hours`, the hours of use and the crashes counted (`hours.rs`), changed by the one that holds
 //!   `hours.lock`: the start of a program, which looks for the runs that did not end, and its end.
 //!
 //! What fails here is logged and the program goes on: its reports are never a reason to stop.
 
+mod caught;
 mod folder;
 mod hours;
 mod report;
@@ -79,10 +81,12 @@ impl CrashReports {
 /// ([`CrashReports::notice`]). It calls [`init_diagnostics`](crate::init_diagnostics) first. Nothing
 /// leaves the machine.
 ///
-/// - A run that panics writes its report as it ends. One that ends without a word, killed or
-///   crashed otherwise, is reported by the next start, from what it wrote while it lived. A run
-///   that a tool started with a token and that ends without a word is not: the tool, which may have
-///   killed it, sees how it ended.
+/// - A run that panics writes its report as it ends. Any other that does not end well is reported
+///   by the next start, from what it wrote while it lived: one that crashed by a signal, or by an
+///   exception on Windows, as it touches memory that it may not, wrote what and where as the system
+///   told it, then ended as it would have; one that was killed, or that Windows ended by a fast
+///   fail, as Rust's abort does there, ended *without a word*. A run that a tool started with a
+///   token and that ends so is not reported: the tool, which may have killed it, sees how it ended.
 /// - A report holds how the run ended, its last panics with their backtraces, the versions, the
 ///   system, the GPU and its driver, and the last lines of the log, as
 ///   [`LOG_ENV_VAR`](crate::LOG_ENV_VAR) filters it. The person's home folder is written `~`.
@@ -107,8 +111,11 @@ pub fn keep_crash_reports(program: &str, version: &str) -> CrashReports {
     let directory = state.join(program).join("crashes");
     let (run, notice) = start(directory, &format!("{program} {version}"));
     let kept = run.is_some_and(|run| RUN.set(run).is_ok());
-    if kept {
+    if let Some(run) = RUN.get().filter(|_| kept) {
         keep_for(Keeper::Crashes);
+        if let Err(error) = caught::arm(run.folder.path(), run.started) {
+            tracing::warn!(%error, "a crash that is no panic is told without its cause");
+        }
     }
     CrashReports { kept, notice }
 }
@@ -310,6 +317,7 @@ impl Run {
     /// or ended its loop, its report written and its folder left to the next start, which tells of it and
     /// counts it.
     fn end(&self, unwinds: bool) {
+        caught::disarm();
         let path = self.folder.path();
         if unwinds || self.panicked.load(Ordering::Relaxed) {
             if let Err(error) = self.folder.note("panicked", &self.lasted().to_string()) {

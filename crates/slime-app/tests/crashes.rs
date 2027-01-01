@@ -137,6 +137,36 @@ impl Simulation for Rules {
     }
 }
 
+/// Ends the program as no part of it can see.
+fn is_killed() {
+    if cfg!(unix) {
+        let _ = Command::new("kill")
+            .args(["-KILL", &std::process::id().to_string()])
+            .status();
+        std::thread::sleep(Duration::from_secs(20));
+    }
+    // On Windows a fast fail, of which no filter is told.
+    std::process::abort();
+}
+
+#[inline(never)]
+fn write_where_it_may_not() {
+    #[expect(unsafe_code, reason = "the crash that the tests look at")]
+    // SAFETY: not sound, on purpose: no system gives memory at this address, so the write reaches
+    // none and the processor's fault ends the program.
+    unsafe {
+        std::ptr::with_exposed_provenance_mut::<u8>(8).write_volatile(1);
+    }
+}
+
+/// Calls itself until no stack is left.
+#[expect(unconditional_recursion, reason = "the crash that the tests look at")]
+#[inline(never)]
+fn deep(depth: u64) -> u64 {
+    let kept = std::hint::black_box([depth; 64]);
+    deep(depth + 1) + kept[1]
+}
+
 /// The program that the tests run: nothing without its role.
 #[test]
 fn program() {
@@ -164,9 +194,18 @@ fn program() {
             rules(false, false);
         }
         "aborts" => std::process::abort(),
-        "aborts after a panic" => {
+        "is killed" => is_killed(),
+        "is killed after a panic" => {
             let _ = std::thread::spawn(|| panic!("deliberate panic of a thread")).join();
-            std::process::abort();
+            is_killed();
+        }
+        "writes where it may not" => write_where_it_may_not(),
+        "writes where it may not, on a thread" => {
+            let thread = std::thread::Builder::new().name("worker".to_owned());
+            let _ = thread.spawn(write_where_it_may_not).map(|it| it.join());
+        }
+        "overflows its stack" => {
+            println!("{}", deep(1));
         }
         "blocks" => rules(false, true),
         "logs" => {
@@ -229,9 +268,9 @@ fn a_run_that_panics_writes_its_report_which_the_next_start_shows() {
 }
 
 #[test]
-fn a_program_that_crashes_without_a_panic_is_reported_by_the_next_start() {
-    let state = State::new("aborts");
-    let crashed = state.run("aborts after a panic");
+fn a_program_that_is_killed_is_reported_by_the_next_start() {
+    let state = State::new("killed");
+    let crashed = state.run("is killed after a panic");
     assert!(!crashed.status.success());
     assert_eq!(state.names("", "crash-"), [""; 0]);
 
@@ -247,6 +286,122 @@ fn a_program_that_crashes_without_a_panic_is_reported_by_the_next_start() {
     ] {
         assert!(report.contains(held), "`{held}` missing\n{report}");
     }
+    assert_eq!(state.counted(), (2, 1));
+}
+
+/// Whether `output` is of a program that the system ended as it would have without the reports: by
+/// the signal `signal`, or on Windows by the exception `exception`.
+#[cfg(any(target_os = "linux", windows))]
+fn ended_by(output: &Output, signal: i32, exception: u32) -> bool {
+    #[cfg(unix)]
+    {
+        let _ = exception;
+        std::os::unix::process::ExitStatusExt::signal(&output.status) == Some(signal)
+    }
+    #[cfg(windows)]
+    {
+        let _ = signal;
+        output.status.code() == Some(exception.cast_signed())
+    }
+}
+
+/// The line of `report` that starts with `name`, without it.
+#[cfg(any(target_os = "linux", windows))]
+fn line_of<'t>(report: &'t str, name: &str) -> &'t str {
+    let line = report.lines().find_map(|line| line.strip_prefix(name));
+    line.unwrap_or_else(|| panic!("no `{name}`\n{report}"))
+}
+
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn a_crash_that_is_no_panic_says_what_and_where() {
+    for (role, thread) in [
+        ("writes where it may not", None),
+        ("writes where it may not, on a thread", Some("worker")),
+    ] {
+        let state = State::new(if thread.is_some() {
+            "fault-thread"
+        } else {
+            "fault"
+        });
+        let crashed = state.run(role);
+        assert!(ended_by(&crashed, 11, 0xC000_0005), "{crashed:?}");
+        let told = state.told();
+        let (report, path) = state.report();
+        assert!(told.contains("ended by a crash, after 0 s"), "{told}");
+        assert!(told.contains(&path), "{told}");
+        let crash = line_of(&report, "crash: ");
+        let cause = if cfg!(windows) {
+            "an access violation"
+        } else {
+            "SIGSEGV"
+        };
+        assert!(crash.starts_with(cause), "{crash}");
+        assert!(crash.ends_with("at the address 0x8"), "{crash}");
+        if cfg!(unix) {
+            assert_eq!(line_of(&report, "thread: "), thread.unwrap_or("program"));
+        }
+        // The program's own code, by its file's name alone.
+        let program = std::env::current_exe().expect("test binary path");
+        let program = program.file_name().expect("a name").to_string_lossy();
+        let here = format!("{program}+0x");
+        assert!(line_of(&report, "place: ").starts_with(&here), "{report}");
+        let callers = report
+            .lines()
+            .filter(|line| line.trim_start().starts_with(&here));
+        assert!(callers.count() > 1, "{report}");
+        assert!(report.contains("the level is ~/level.scene"), "{report}");
+        assert_eq!(state.names("runs", ""), [""; 0]);
+        assert_eq!(state.counted(), (2, 1));
+    }
+}
+
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn a_stack_that_overflows_is_caught_and_still_told_by_rust() {
+    let state = State::new("overflow");
+    let crashed = state.run("overflows its stack");
+    // Rust says so, then aborts on Linux.
+    assert!(ended_by(&crashed, 6, 0xC000_00FD), "{crashed:?}");
+    let said = String::from_utf8_lossy(&crashed.stderr);
+    assert!(said.contains("overflowed its stack"), "{said}");
+    assert!(state.told().contains("ended by a crash"));
+    let (report, _) = state.report();
+    let cause = if cfg!(windows) {
+        "a stack that overflowed"
+    } else {
+        "SIGSEGV"
+    };
+    assert!(line_of(&report, "crash: ").starts_with(cause), "{report}");
+    assert!(line_of(&report, "place: ").contains("+0x"), "{report}");
+    // The calls that filled it.
+    assert!(report.matches("+0x").count() > 10, "{report}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_abort_says_so() {
+    let state = State::new("aborts");
+    let crashed = state.run("aborts");
+    assert!(ended_by(&crashed, 6, 0), "{crashed:?}");
+    assert!(state.told().contains("ended by a crash"));
+    let (report, _) = state.report();
+    let crash = line_of(&report, "crash: ");
+    assert!(crash.starts_with("SIGABRT"), "{crash}");
+    assert!(!crash.contains("another program"), "{crash}");
+}
+
+/// The tool killed nothing: the run crashed by itself.
+#[cfg(all(feature = "development", any(target_os = "linux", windows)))]
+#[test]
+fn a_run_of_a_tool_that_crashes_is_reported() {
+    let state = State::new("tool-fault");
+    let mut command = state.command("writes where it may not");
+    let crashed = command
+        .env(slime_channel::TOKEN_ENV_VAR, "a token")
+        .output();
+    assert!(!crashed.expect("the program runs").status.success());
+    assert!(state.told().contains("ended by a crash"));
     assert_eq!(state.counted(), (2, 1));
 }
 
@@ -288,7 +443,7 @@ fn a_panic_that_ends_no_run_is_no_crash() {
 #[test]
 fn a_run_of_a_tool_that_ends_without_a_word_is_left_to_the_tool() {
     let state = State::new("tool");
-    let mut command = state.command("aborts");
+    let mut command = state.command("is killed");
     let killed = command
         .env(slime_channel::TOKEN_ENV_VAR, "a token")
         .output();
@@ -351,21 +506,27 @@ fn a_run_that_lives_is_no_crash_and_is_one_once_killed() {
     assert_eq!(state.counted(), (3, 1));
 }
 
-/// A run that no longer finishes its frames, which the person ends at once.
+/// Waits until the run of `living`, whose output is piped, blocks.
 #[cfg(unix)]
-#[test]
-fn a_run_ended_by_a_second_signal_says_so() {
+fn wait_until_blocked(living: &mut Living) {
     use std::io::{BufRead as _, BufReader};
-    let state = State::new("insisted");
-    let mut command = state.command("blocks");
-    command.stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut living = Living(command.spawn().expect("the program starts"));
     let output = BufReader::new(living.0.stdout.take().expect("piped"));
     let blocked = output
         .lines()
         .map_while(Result::ok)
         .find(|line| line.ends_with("blocked"));
     assert!(blocked.is_some(), "the program ended first");
+}
+
+/// A run that no longer finishes its frames, which the person ends at once.
+#[cfg(unix)]
+#[test]
+fn a_run_ended_by_a_second_signal_says_so() {
+    let state = State::new("insisted");
+    let mut command = state.command("blocks");
+    command.stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut living = Living(command.spawn().expect("the program starts"));
+    wait_until_blocked(&mut living);
     for _ in 0..2 {
         let kill = Command::new("kill")
             .args(["-TERM", &living.0.id().to_string()])
@@ -376,4 +537,27 @@ fn a_run_ended_by_a_second_signal_says_so() {
     assert_eq!(living.0.wait().expect("ended").code(), Some(130));
     let told = state.told();
     assert!(told.contains("a second termination signal"), "{told}");
+}
+
+/// A person, or the system, that sends the signal of a crash still ends the program by it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_signal_of_a_crash_sent_by_another_program_still_ends_this_one() {
+    use std::os::unix::process::ExitStatusExt as _;
+    let state = State::new("sent");
+    let mut command = state.command("blocks");
+    command.stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut living = Living(command.spawn().expect("the program starts"));
+    wait_until_blocked(&mut living);
+    let kill = Command::new("kill")
+        .args(["-SEGV", &living.0.id().to_string()])
+        .status();
+    assert!(kill.expect("kill runs").success());
+    assert_eq!(living.0.wait().expect("ended").signal(), Some(11));
+    state.told();
+    let (report, _) = state.report();
+    assert!(
+        line_of(&report, "crash: ").ends_with("another program sent the signal"),
+        "{report}"
+    );
 }
