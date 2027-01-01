@@ -96,7 +96,7 @@ impl CrashReports {
 ///   [`LOG_ENV_VAR`](crate::LOG_ENV_VAR) filters it. The person's home folder is written `~`.
 /// - The hours count while the program runs, without the time that the machine sleeps; those of a
 ///   run that ended without a word are not known, and not counted, nor are those of a run that a
-///   tool started, unless it crashed.
+///   tool started, whose crash is.
 ///
 /// Where no state directory is given, or the files cannot be made, the log says so and the program
 /// goes on without reports. Only the first call of a process keeps them.
@@ -222,7 +222,9 @@ fn settle(directory: &Path, by_a_tool: bool) -> Vec<Unended> {
                 if !written {
                     continue;
                 }
-                hours = hours.map(|hours| hours.with_run(facts.lasted().unwrap_or(0), true));
+                // A tool's hours are never counted, or a long run of its own would hide its crash.
+                let lasted = facts.lasted().filter(|_| !facts.by_a_tool).unwrap_or(0);
+                hours = hours.map(|hours| hours.with_run(lasted, true));
             }
         }
         settled.push(path);
@@ -241,7 +243,7 @@ fn settle(directory: &Path, by_a_tool: bool) -> Vec<Unended> {
             tracing::warn!(%error, "a run's folder stays: {}", path.display());
         }
     }
-    remove_older_reports(directory);
+    remove_older_reports(directory, &unended);
     unended
 }
 
@@ -313,15 +315,20 @@ fn hold_hours(directory: &Path) -> Option<HeldFile> {
     }
 }
 
-/// Removes the reports of `directory` but the [`REPORTS_KEPT`] last written. Their names do not say
-/// which those are: a clock that was behind makes the time in one older than it is.
-fn remove_older_reports(directory: &Path) {
+/// Removes the reports of `directory` but the [`REPORTS_KEPT`] last written, and those of `told`, of
+/// which the person is being told. Their names do not say which those are: a clock that was behind
+/// makes the time in one older than it is, and that of the file while it still is.
+fn remove_older_reports(directory: &Path, told: &[Unended]) {
     let written = |name: &String| fs::metadata(directory.join(name)).and_then(|it| it.modified());
     let mut reports = folder::names_in(directory, REPORT);
     reports.sort_by_cached_key(|name| written(name).ok());
     let older = reports.len().saturating_sub(REPORTS_KEPT);
     for name in &reports[..older] {
-        if let Err(error) = fs::remove_file(directory.join(name)) {
+        let path = directory.join(name);
+        if told.iter().any(|run| run.report.as_ref() == Some(&path)) {
+            continue;
+        }
+        if let Err(error) = fs::remove_file(path) {
             tracing::warn!(%error, "an older crash report stays: {name}");
         }
     }
@@ -462,6 +469,15 @@ mod tests {
     }
 
     #[test]
+    fn a_tools_crash_is_counted_without_its_hours() {
+        let directory = Directory::new("tools-hours");
+        directory.run("one", b"# run 1\nstarted 5\ntool \npanicked 43200\n");
+        assert_eq!(settle(&directory.0, false).len(), 1);
+        let hours = Hours::read(&directory.0).expect("read");
+        assert_eq!((hours.seconds, hours.runs, hours.crashes), (0, 1, 1));
+    }
+
+    #[test]
     fn a_report_just_written_is_kept_though_its_clock_was_behind() {
         let directory = Directory::new("behind");
         for day in 0..REPORTS_KEPT {
@@ -474,8 +490,13 @@ mod tests {
         let unended = settle(&directory.0, false);
         let report = unended[0].report.as_ref().expect("a report");
         assert!(report.exists(), "{}", report.display());
-        // Nor by a later start.
+        // Nor by a later start, nor while the clock is still behind.
         assert_eq!(settle(&directory.0, false), []);
+        assert!(report.exists(), "{}", report.display());
+        let file = fs::File::options().write(true).open(report).expect("open");
+        file.set_modified(SystemTime::UNIX_EPOCH)
+            .expect("its time set");
+        remove_older_reports(&directory.0, &unended);
         assert!(report.exists(), "{}", report.display());
     }
 

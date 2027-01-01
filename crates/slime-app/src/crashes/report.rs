@@ -83,8 +83,10 @@ pub(super) fn text(facts: &Facts, path: &Path) -> String {
     // Where the home is a link, the system names the executable by where it leads.
     let real = home.as_ref().and_then(|home| fs::canonicalize(home).ok());
     let homes = [real, home.map(PathBuf::from)].into_iter().flatten();
+    let homes = homes.map(|home| home.display().to_string());
+    // As the system gives it first: what a person writes is within it.
     let homes: Vec<String> = homes
-        .map(|home| plain(&home.display().to_string()))
+        .flat_map(|home| [home.clone(), plain(&home)])
         .collect();
     without_the_person(&text, &homes, user.as_deref())
 }

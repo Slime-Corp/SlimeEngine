@@ -16,7 +16,7 @@ const MOST_BYTES: u64 = 4096;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Hours {
     /// The seconds that the runs lasted, without those that the machine slept. A run that ended
-    /// without a word counts none, its length unknown.
+    /// without a word counts none, its length unknown, nor does one that a tool started.
     pub(super) seconds: u64,
     /// The runs ended, but for those that a tool started and that did not crash.
     pub(super) runs: u64,
