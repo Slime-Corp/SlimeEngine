@@ -46,6 +46,8 @@ pub struct Gpu {
     /// What the device allows, which the engine checks by itself.
     pub(crate) limits: Arc<wgpu::Limits>,
     adapter_name: String,
+    /// The driver and its version, as it tells them.
+    driver: String,
     /// Whether the adapter renders on the CPU (lavapipe, WARP).
     software: bool,
     /// Why the device was lost, once it has been: set by wgpu's device-lost callback, by the error
@@ -287,6 +289,7 @@ impl Gpu {
             way: Backed::Own(opened.device),
             limits: Arc::new(opened.limits),
             adapter_name: opened.name,
+            driver: opened.driver,
             software: opened.software,
             loss,
             clones: Arc::default(),
@@ -378,13 +381,15 @@ impl Gpu {
         }))
         .map_err(|error| GfxError::NoAdapter(Box::new(error)))?;
         let info = adapter.get_info();
+        let driver = format!("{} {}", info.driver, info.driver_info);
+        let driver = driver.trim().to_owned();
         let software = info.device_type == wgpu::DeviceType::Cpu;
         lost.map_or(Ok(()), |lost| lost.accepts(software, &info.name))?;
         tracing::info!(
             name = %info.name,
             api = ?info.backend,
             kind = ?info.device_type,
-            driver = %format!("{} {}", info.driver, info.driver_info).trim(),
+            %driver,
             "GPU adapter"
         );
 
@@ -456,6 +461,7 @@ impl Gpu {
                 instance: instance.clone(),
             }),
             adapter_name: info.name,
+            driver,
             software,
             loss,
             clones: Arc::default(),
@@ -629,6 +635,12 @@ impl Gpu {
     /// lavapipe.
     pub fn adapter_name(&self) -> &str {
         &self.adapter_name
+    }
+
+    /// The adapter's driver and its version, as the driver tells them: for example
+    /// `"radv Mesa 26.3.1"`. Empty for a driver that tells none, as Direct3D 12's may.
+    pub fn driver(&self) -> &str {
+        &self.driver
     }
 
     /// The alignment, in bytes, of the offsets given to

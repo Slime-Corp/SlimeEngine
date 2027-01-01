@@ -114,6 +114,7 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A Windows session's end, and a console closed, stop the engine's programs without a clean end** ([ADR-0012](adr/0012-clean-shutdown-on-termination-signals.md)).
   The engine's host leaves a session's end to Windows, where uwui's gives the application its `stop`: winit does not report the messages that tell a window of it, and Windows sends no console event to a process that loaded `user32.dll`, as every engine process has.
   What a game saves in its simulation's `stop` is then lost: for *Hunna Wood*, the run since the last F5 (ADR-0088).
+  A program open as the session ends also counts as a crash in [the hours of use](rules/engine/crash-reports.md#the-hours), and its next start says so: on Windows, the share without a crash is told worse than it is.
   Closing the console that the program runs in ends it at once: Windows ends the process as soon as `ctrlc`'s handler returns (`crates/slime-app/src/signal.rs`), and the handler does not tell that event from Ctrl+C. Ctrl+C and Ctrl+Break ask. Asking for the close needs a handler of Windows' own, or a dependency: the owner's to decide.
   Followed at the editor's port onto uwui's host ([uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#then-slimeengines-editor-and-yuna)), or sooner by the first game given to players on Windows.
 - **Without Mailbox, presenting can still stall the loop.**
@@ -763,8 +764,6 @@ names again first, since one of them may have settled it. Once answered, it goes
   The benchmarks' allocator does not run under Miri ([ADR-0186](adr/0186-counters-and-ratios-in-ci.md)); nor do `slime-app`'s three calls that read Windows' clocks, of which Miri gives the performance counter and its frequency, not the unbiased interrupt time ([ADR-0251](adr/0251-the-engines-host-clock-and-its-times.md)): CI runs `slime-tasks` and `slime-math` there, not `slime-app`.
   The benchmarks that load in the background report their longest frame, judged against no figure.
   The hierarchy's search is over the editor's interface's budget; M6c.Q3.
-  A crash leaves no report; [M6c.Q4c](plan/m6c.q4c.md) ([ADR-0176](adr/0176-fuzzing-and-crash-reports.md)).
-  `slime-app`'s diagnostics log a panic through a hook (`crates/slime-app/src/diagnostics.rs`), and ADR-0176 plans the report as that hook's alone: it would miss crashes that are not panics, and nothing counts the hours of use without a crash that [ADR-0215](adr/0215-the-engine-measured-against-the-market.md) asks; M6c.Q4c takes both ([ADR-0220](adr/0220-the-roadmap-reshaped-by-the-market.md)).
   Packages are neither signed nor built reproducibly, until Stage 11 ([ADR-0177](adr/0177-audits-and-releases.md)).
 - **The message on a processor without AVX2 is in the programs that link `slime-app`, and tried by hand** ([the rule](rules/engine/tiers.md#the-processor)).
   `slime-cook` and `slime-mcp`, tools of whoever builds the engine, which takes such a processor already, hold no check: the system ends them on their first such instruction.
@@ -841,6 +840,15 @@ names again first, since one of them may have settled it. Once answered, it goes
   `deny.toml` ignores three advisories of unmaintained crates that the adapter on Linux brings through zbus 5, zvariant, zbus_names and zvariant_derive, which zbus 6 holds: they go once AccessKit's adapter moves to zbus 6.
   Followed as the engine moves onto uwui's platform layer. What AccessKit's adapters and uwui's meaning lack on every host is in [uwui's debt](https://github.com/Slime-Corp/uwui/blob/main/docs/debt.md).
   Followed at the editor's port onto uwui's host ([uwui's roadmap](https://github.com/Slime-Corp/uwui/blob/main/docs/ROADMAP.md#then-slimeengines-editor-and-yuna)).
+- **A game tells of its last crash in its log alone** ([rule](rules/engine/crash-reports.md#the-report)).
+  A player who starts it from a desktop sees no log: the report is written, and nothing on the screen says where. What a game shows is its look, the owner's to decide.
+  Followed when a game is packaged for players.
+- **A program stopped by a signal while it loads counts as a crash** ([rule](rules/engine/crash-reports.md#the-hours)).
+  Its reports are kept from the start of `main`, and termination signals are handled from its run on: a Ctrl+C in between ends it at once, and its next start tells of it. The share without a crash is told worse than it is, never better.
+  Whoever makes the handling of signals start with the program says what a program without a run does with them.
+- **On Windows, a home folder whose accented letters are written in another case stays in a report** ([rule](rules/engine/crash-reports.md#what-leaves-the-machine)).
+  `without_the_person` (`crates/slime-app/src/crashes/report.rs`) compares ASCII's letters alone whatever their case: `c:\users\élodie` is not found where the system says `C:\Users\Élodie`. The system writes a path in one case, so only one that a person typed is concerned, and they read the report before giving it.
+  Followed before reports are sent from the program, at 0.14.
 - **What is lost when the machine crashes is not tried by cutting its power** ([rule](rules/engine/editor-journal.md#what-it-holds)).
   The tests cut the journal at every byte, leave zeros in it, and check that each entry is asked to be forced to the disk, which the system and the drive are trusted to do.
   Whoever has a virtual machine whose disk can drop what was not forced tries it.

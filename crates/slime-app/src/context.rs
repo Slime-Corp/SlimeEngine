@@ -397,6 +397,9 @@ impl Shell {
     }
 
     pub(crate) fn set_gpu(&mut self, gpu: Option<Gpu>, surface_format: Option<TextureFormat>) {
+        if let Some(gpu) = &gpu {
+            crate::crashes::keep_gpu(gpu);
+        }
         self.gpu = gpu;
         self.surface_format = surface_format;
     }

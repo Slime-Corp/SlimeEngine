@@ -16,11 +16,12 @@ ctrlc.workspace = true
 # protocol, and the documents through which it reads and writes the world's values as text.
 slime-channel = { workspace = true, optional = true }
 slime-serialize = { workspace = true, optional = true }
-# Where the development channel keeps the grants that the person gave agents (ADR-0333).
-slime-files = { workspace = true, optional = true }
 # The settings of a presentation's views, described to the development channel (ADR-0127); the
 # world depends on it in every build.
 slime-reflect.workspace = true
+# Where the crash reports and the hours of use go, held and written whole, and the grants that the
+# person gave agents (ADR-0333).
+slime-files.workspace = true
 # `wgpu`: the guarded door through which the bridge draws uwui on the engine's device, and wgpu's
 # types by their names (ADR-0244); scripts/check.sh keeps it to slime-app and the engine's tests.
 # `uwui`: the same interfaces drawn by the engine's own backend.
@@ -51,7 +52,6 @@ tracing-subscriber = { workspace = true, features = ["tracing-log"] }
 # (`--no-default-features`).
 development = [
     "dep:slime-channel",
-    "dep:slime-files",
     "dep:slime-serialize",
     "slime-world/development",
     "uwui/agents",
@@ -62,6 +62,7 @@ development = [
 accessibility = ["dep:uwui-accesskit", "slime-platform/accessibility"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
 rustix.workspace = true
 
 [target.'cfg(windows)'.dependencies]

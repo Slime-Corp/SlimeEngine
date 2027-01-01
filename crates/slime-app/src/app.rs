@@ -274,6 +274,9 @@ fn run_rules(
         None => run_headless(&mut rules, config),
         Some(window) => run_windowed(rules, presentation, config, window),
     };
+    if let Err(RunError::Panicked(_)) = &result {
+        crate::crashes::run_panicked();
+    }
     if let Err(error) = &result {
         tracing::error!("the run failed: {}", error_chain(error));
     }

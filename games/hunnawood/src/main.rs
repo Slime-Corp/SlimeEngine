@@ -50,6 +50,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // Held until the program returns, which says that it ended well.
+    let _reports = slime_app::keep_crash_reports(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
     // The zone and the hero are spawned in a game before the window opens, which a zone that cannot
     // be played keeps closed.
     let directory = options

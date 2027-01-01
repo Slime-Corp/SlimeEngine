@@ -24,6 +24,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // Held until the program returns, which says that it ended well.
+    let _reports = slime_app::keep_crash_reports(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
     let found = || {
         let program = std::env::current_exe().ok()?;
         assets::default_directory(&program)

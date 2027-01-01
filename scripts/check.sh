@@ -786,20 +786,23 @@ if runs game; then
     # so each run draws one frame only. Its saves go to the private runtime directory,
     # never to the user's (ADR-0088).
     for time in "" --night; do
-        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+            WAYLAND_DISPLAY="$yuna_game" \
             VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
             timeout -k 10 300 cargo run --locked -p hunnawood -- --new --frames 1 ${time:+"$time"} ||
             { cat "$runtime/yuna_game.log"; exit 1; }
     done
     # And once more, losing its GPU device after its first frame of the zone: it must open a new one,
     # load its zone again and draw it once more, or it fails (ADR-0075).
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+        WAYLAND_DISPLAY="$yuna_game" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo run --locked -p hunnawood -- --new --frames 2 --lose-device-at 1 ||
         { cat "$runtime/yuna_game.log"; exit 1; }
     # And resumed from a copy of the save committed as a fixture, which it must resume (ADR-0088).
     cp games/hunnawood/fixtures/save.toml "$runtime/save.toml"
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+        WAYLAND_DISPLAY="$yuna_game" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo run --locked -p hunnawood -- --save "$runtime/save.toml" --frames 1 2>&1 |
         tee "$runtime/resumed.log" ||
@@ -810,7 +813,8 @@ if runs game; then
     # it stops; that run resumed; a new one by day. Then its editor, on a copy of the place, with a
     # journal of its own.
     open_world() {
-        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+        env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+            WAYLAND_DISPLAY="$yuna_game" \
             VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
             timeout -k 10 300 cargo run --locked -p open-world -- --save "$runtime/open-world.toml" "$@" 2>&1 |
             tee "$runtime/open-world.log" ||
@@ -835,7 +839,8 @@ if runs game; then
     # time running, none of its threads waking in 10 s, and reads its log (ADR-0122, ADR-0125,
     # ADR-0152, ADR-0185, ADR-0187). The test needs a compositor, so it is outside the default test
     # run, as the lifecycle test is.
-    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" WAYLAND_DISPLAY="$yuna_game" \
+    env -u DISPLAY XDG_RUNTIME_DIR="$runtime" XDG_DATA_HOME="$runtime/data" XDG_STATE_HOME="$runtime/state" \
+        WAYLAND_DISPLAY="$yuna_game" \
         VK_DRIVER_FILES="$SLIME_LAVAPIPE_ICD" \
         timeout -k 10 300 cargo test --locked -p slime-mcp --test drive ||
         { cat "$runtime/yuna_game.log"; exit 1; }

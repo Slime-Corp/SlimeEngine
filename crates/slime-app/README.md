@@ -51,7 +51,8 @@ missing is listed in `docs/debt.md`, the known debt.
 - Gives again `uwui` and `uwui_render`: a game takes them from here, never by a dependency of its
   own, since a second copy, from another commit, would be of other types
   (`docs/rules/engine/following.md`).
-- Sets up the engine's diagnostics.
+- Sets up the engine's diagnostics, and keeps [the crash reports and the hours of use](../../docs/rules/engine/crash-reports.md) of a
+  program that asks for them (`keep_crash_reports`).
 
 ## Entry points
 

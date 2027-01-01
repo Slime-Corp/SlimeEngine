@@ -62,6 +62,12 @@ impl HostClock {
     }
 }
 
+/// The time since some moment of the past, the same for the whole process, without what the machine
+/// spent suspended.
+pub(crate) fn running() -> Duration {
+    Duration::from_nanos(platform::running_nanos())
+}
+
 /// Whole nanoseconds from a count of `ticks` at `frequency` ticks a second, without overflow.
 #[cfg(any(windows, test))]
 fn ticks_to_nanos(ticks: u64, frequency: u64) -> u64 {

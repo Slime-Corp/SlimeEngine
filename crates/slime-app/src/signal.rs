@@ -41,13 +41,14 @@ pub(crate) fn install_handler() {
         // `ctrlc` runs this on one thread, which waits for the next signal only once it returns.
         // Writing to standard error can block, when it is a pipe that nobody reads, so a log line
         // written here could keep the second signal from ever being handled: the second signal
-        // writes nothing, and the first one's line is written from a thread of its own, which is
+        // writes no line, but for a fact in a file of the run's (`crashes`), and the first one's line is written from a thread of its own, which is
         // not waited for. The line can therefore come after the run's own lines, and is lost if
         // the process ends before that thread writes it, or if the thread cannot start.
         let installed = ctrlc::set_handler(|| {
             // Only this thread sets it, so nothing can set it between the two calls.
             if let Some(first) = FIRST.get() {
                 if first.elapsed() >= REPEAT_WINDOW {
+                    crate::crashes::insisted();
                     std::process::exit(130);
                 }
                 return;
