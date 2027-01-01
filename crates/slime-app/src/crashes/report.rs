@@ -1,7 +1,8 @@
 //! A crash's report: a text that a person reads whole before giving it to anyone.
 
 use std::fmt::Write as _;
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use super::folder::{self, Facts};
 
@@ -76,9 +77,14 @@ pub(super) fn text(facts: &Facts, path: &Path) -> String {
             "\nlog, its last lines, each after the seconds since the start:\n{log}"
         ),
     };
-    let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
-    let user = std::env::var(if cfg!(windows) { "USERNAME" } else { "USER" }).ok();
-    without_the_person(&text, home.as_deref(), user.as_deref())
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    let user = std::env::var_os(if cfg!(windows) { "USERNAME" } else { "USER" });
+    let user = user.map(|user| user.to_string_lossy().into_owned());
+    // Where the home is a link, the system names the executable by where it leads.
+    let real = home.as_ref().and_then(|home| fs::canonicalize(home).ok());
+    let homes = [real, home.map(PathBuf::from)].into_iter().flatten();
+    let homes: Vec<String> = homes.map(|home| home.display().to_string()).collect();
+    without_the_person(&text, &homes, user.as_deref())
 }
 
 /// Where the system may keep a report of its own of a program that crashed.
@@ -90,15 +96,16 @@ const SYSTEMS_REPORT: &str = if cfg!(target_os = "linux") {
     "The system may know more, in its own reports."
 };
 
-/// `text`, the home folder `home` written `~`, and a folder of the name of `user`, as where a disk
+/// `text`, the home folder, by each of its paths `homes`, written `~`, and a folder of the name of `user`, as where a disk
 /// is mounted, `<user>`. A path is also found with its `\` doubled, as Rust's debug form writes them, or
-/// written `/`, which Windows takes too.
-fn without_the_person(text: &str, home: Option<&str>, user: Option<&str>) -> String {
+/// written `/`, which Windows takes too, and there whatever the case of its letters.
+fn without_the_person(text: &str, homes: &[String], user: Option<&str>) -> String {
     let mut text = text.to_owned();
-    if let Some(home) = home
+    let homes = homes
+        .iter()
         .map(|home| home.trim_end_matches(['/', '\\']))
-        .filter(|home| !home.is_empty())
-    {
+        .filter(|home| !home.is_empty());
+    for home in homes {
         for written in [
             home.replace('\\', "\\\\"),
             home.replace('\\', "/"),
@@ -120,7 +127,13 @@ fn without_the_person(text: &str, home: Option<&str>, user: Option<&str>) -> Str
 fn replace_whole(text: &str, name: &str, by: &str, allowed: impl Fn(&str) -> bool) -> String {
     let mut replaced = String::with_capacity(text.len());
     let mut from = 0;
-    for (at, _) in text.match_indices(name) {
+    // Of the same length, so that each place in one is the same in the other.
+    let (searched, wanted) = if cfg!(windows) {
+        (text.to_ascii_lowercase(), name.to_ascii_lowercase())
+    } else {
+        (text.to_owned(), name.to_owned())
+    };
+    for (at, _) in searched.match_indices(&wanted) {
         // A dot goes on the name, but for the one that ends a sentence.
         let after = text[at + name.len()..].trim_start_matches('.');
         let goes_on = after.starts_with(|c: char| c.is_alphanumeric() || matches!(c, '-' | '_'));
@@ -186,7 +199,8 @@ mod tests {
 
     #[test]
     fn the_persons_folder_and_name_are_left_out_and_no_other_word() {
-        let hidden = |text, home, user| without_the_person(text, Some(home), Some(user));
+        let hidden =
+            |text, home: &str, user| without_the_person(text, &[home.to_owned()], Some(user));
         assert_eq!(
             hidden(
                 "/home/ann/a.scene /home/anna/b /run/media/ann/disk/c \"/home/ann\" an annex",
@@ -207,8 +221,10 @@ mod tests {
             ),
             r#"~\a "~\\b" ~/c D:\<user>\d"#
         );
+        #[cfg(windows)]
+        assert_eq!(hidden(r"c:\users\ann\É", r"C:\Users\Ann", "Ann"), r"~\É");
         // An environment that names neither changes nothing, nor does a home at the root.
-        assert_eq!(without_the_person("/a/b", None, None), "/a/b");
+        assert_eq!(without_the_person("/a/b", &[], None), "/a/b");
         assert_eq!(hidden("/a/b", "/", ""), "/a/b");
     }
 

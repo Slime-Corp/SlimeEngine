@@ -843,6 +843,9 @@ names again first, since one of them may have settled it. Once answered, it goes
 - **A game tells of its last crash in its log alone** ([rule](rules/engine/crash-reports.md#the-report)).
   A player who starts it from a desktop sees no log: the report is written, and nothing on the screen says where. What a game shows is its look, the owner's to decide.
   Followed when a game is packaged for players.
+- **A program stopped by a signal while it loads counts as a crash** ([rule](rules/engine/crash-reports.md#the-hours)).
+  Its reports are kept from the start of `main`, and termination signals are handled from its run on: a Ctrl+C in between ends it at once, and its next start tells of it. The share without a crash is told worse than it is, never better.
+  Whoever makes the handling of signals start with the program says what a program without a run does with them.
 - **What is lost when the machine crashes is not tried by cutting its power** ([rule](rules/engine/editor-journal.md#what-it-holds)).
   The tests cut the journal at every byte, leave zeros in it, and check that each entry is asked to be forced to the disk, which the system and the drive are trusted to do.
   Whoever has a virtual machine whose disk can drop what was not forced tries it.

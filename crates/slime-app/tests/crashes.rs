@@ -391,6 +391,66 @@ fn an_abort_says_so() {
     assert!(!crash.contains("another program"), "{crash}");
 }
 
+/// An agent's editor shows its notice to nobody.
+#[cfg(feature = "development")]
+#[test]
+fn a_run_of_a_tool_leaves_the_persons_crash_to_the_person() {
+    let state = State::new("tool-after");
+    state.run("is killed");
+    let mut command = state.command("ends");
+    let tool = command
+        .env(slime_channel::TOKEN_ENV_VAR, "a token")
+        .output();
+    assert_eq!(told(&tool.expect("the program runs")), "nothing");
+    assert!(state.told().contains("ended without a word"));
+    // Neither the tool's run nor its hours.
+    assert_eq!(state.counted(), (2, 1));
+}
+
+/// Its file may not grow past 512 bytes.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_report_that_cannot_be_written_is_written_by_a_later_start() {
+    let state = State::new("full");
+    state.run("is killed");
+    let start = state.command("ends");
+    let mut full = Command::new("sh");
+    full.args(["-c", r#"trap '' XFSZ; ulimit -f 1; exec "$0" "$@""#])
+        .arg(start.get_program())
+        .args(start.get_args())
+        .stdin(Stdio::null());
+    for (name, value) in start.get_envs() {
+        match value {
+            Some(value) => full.env(name, value),
+            None => full.env_remove(name),
+        };
+    }
+    let told = told(&full.output().expect("the program runs"));
+    assert!(told.contains("could not be written"), "{told}");
+    assert_eq!(state.names("", "crash-"), [""; 0]);
+    let again = state.told();
+    let (_, path) = state.report();
+    assert!(again.contains(&path), "{again}");
+    assert_eq!(state.counted(), (3, 1));
+}
+
+/// The system names the executable by where the link leads.
+#[cfg(unix)]
+#[test]
+fn a_home_that_is_a_link_is_left_out_by_both_its_paths() {
+    let state = State::new("link");
+    let program = std::env::current_exe().expect("test binary path");
+    let real = program.parent().expect("its folder");
+    let link = state.0.join("home");
+    std::os::unix::fs::symlink(real, &link).expect("a link");
+    state.run("is killed");
+    let mut command = state.command("ends");
+    command.env("HOME", &link);
+    command.output().expect("the program runs");
+    let (report, _) = state.report();
+    assert!(!report.contains(&real.display().to_string()), "{report}");
+}
+
 /// The tool killed nothing: the run crashed by itself.
 #[cfg(all(feature = "development", any(target_os = "linux", windows)))]
 #[test]

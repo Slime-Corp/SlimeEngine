@@ -23,13 +23,15 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
   one in it.
 - **The panic hook writes what it knows of the panic and nothing that can panic,** since a panic there aborts the process. Nothing waits for the disk while the program
   runs, nor reaches the editor's journal or a level.
+- **A report that cannot be written waits:** the run's folder stays, neither told as written nor counted, until a start writes it.
 - **The next start says where the report is,** once: in the log, and, in the editor's window, in a notice that stays until the person closes it.
-- **A run that a tool started and that ends without a word is not reported nor counted:** Play and the MCP server stop a program that no longer answers by killing it, and see how it ended. One that crashed by itself is.
+- **A run that a tool started and that ends without a word is not reported nor counted:** Play and the MCP server stop a program that no longer answers by killing it, and see how it ended. One that crashed by itself is. A tool's own start leaves
+  the person's crashes to the person's next one, which shows them.
 
 ## What leaves the machine
 
 - **Nothing.** A tester reads a report and attaches it to an issue. Its first lines say so, and that the log's lines may name their files.
-- **The person's home folder is written `~`, and a folder of their name `<user>`.** The report holds neither the command line nor the environment. On systems that have
+- **The person's home folder is written `~`,** by where a link leads too, **and a folder of their name `<user>`.** The report holds neither the command line nor the environment. On systems that have
   modes, the crash directory is the person's alone.
 - **It is bounded:** the last 200 lines of the log, which a run keeps in 128 KiB, and its last 4 panics; the 20 newest reports are kept.
 
@@ -39,6 +41,7 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
 - **It is never told better than it is.** A run that ended without a word counts as a crash, and its time, unknown, is not counted; a crash is counted before its folder is removed. The hours are those that
   the program was open, the machine awake.
 - **A file of hours that does not read, or of a later version, is left as it is,** and nothing is counted: it is never begun again from zero.
+- **A run that ends by an error that it tells is no crash,** as when the GPU is lost for good: it told the person why. **The hours of a run that a tool started are not counted,** since no person used it, unless it crashed.
 - **The editor's programs share one count,** as they share the budget; each game has its own.
 
 ## Not built yet

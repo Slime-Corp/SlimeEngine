@@ -19,6 +19,7 @@ use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::{self, Write as _};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::Duration;
 
@@ -33,6 +34,9 @@ const MOST_PLACES: usize = 40;
 /// What is written into as the program crashes, from [`arm`] to [`disarm`]. The first thread that
 /// crashes takes it.
 static READY: Mutex<Option<Ready>> = Mutex::new(None);
+
+/// Whether a crash was told of, and ends the program.
+static TOLD: AtomicBool = AtomicBool::new(false);
 
 struct Ready {
     crash: File,
@@ -64,9 +68,11 @@ pub(super) fn arm(folder: &Path, started: Duration) -> io::Result<()> {
     Ok(())
 }
 
-/// Catches no crash any more: the program goes on to its end.
-pub(super) fn disarm() {
+/// Catches no crash any more: the program goes on to its end. Returns whether a thread crashed
+/// before, and ends it instead.
+pub(super) fn disarm() -> bool {
     *READY.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    TOLD.load(Ordering::Relaxed)
 }
 
 /// Called as the program crashes: has `write` tell of it, unless another thread does or did. A
@@ -80,6 +86,7 @@ fn tell(write: impl FnOnce(&mut Ready) -> io::Result<()>) {
         match READY.try_lock() {
             Ok(mut ready) => {
                 if let Some(mut ready) = ready.take() {
+                    TOLD.store(true, Ordering::Relaxed);
                     let after = host_clock::running().saturating_sub(ready.started);
                     let _ = line(&ready.crash, format_args!("after {}", after.as_secs()));
                     // What cannot be written is missing from the report.

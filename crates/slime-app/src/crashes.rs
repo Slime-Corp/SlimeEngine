@@ -55,6 +55,8 @@ struct Run {
     started: Duration,
     /// Whether a panic ended a run of the engine's loop.
     panicked: AtomicBool,
+    /// Whether a tool started it.
+    by_a_tool: bool,
 }
 
 /// The crash reports of the program, kept from [`keep_crash_reports`] until this is dropped, which
@@ -91,7 +93,8 @@ impl CrashReports {
 ///   system, the GPU and its driver, and the last lines of the log, as
 ///   [`LOG_ENV_VAR`](crate::LOG_ENV_VAR) filters it. The person's home folder is written `~`.
 /// - The hours count while the program runs, without the time that the machine sleeps; those of a
-///   run that ended without a word are not known, and not counted.
+///   run that ended without a word are not known, and not counted, nor are those of a run that a
+///   tool started, unless it crashed.
 ///
 /// Where no state directory is given, or the files cannot be made, the log says so and the program
 /// goes on without reports. Only the first call of a process keeps them.
@@ -140,7 +143,11 @@ fn start(directory: PathBuf, program: &str) -> (Option<Run>, Option<String>) {
     let Some(_counting) = hold_hours(&directory) else {
         return (None, None);
     };
-    let notice = notice(&settle(&directory));
+    #[cfg(feature = "development")]
+    let by_a_tool = std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_some();
+    #[cfg(not(feature = "development"))]
+    let by_a_tool = false;
+    let notice = notice(&settle(&directory, by_a_tool));
     if let Some(notice) = &notice {
         tracing::warn!("{notice}");
     }
@@ -156,8 +163,7 @@ fn start(directory: PathBuf, program: &str) -> (Option<Run>, Option<String>) {
             folder.note("executable", &executable.display().to_string())?;
         }
         folder.note("system", &report::system())?;
-        #[cfg(feature = "development")]
-        if std::env::var_os(slime_channel::TOKEN_ENV_VAR).is_some() {
+        if by_a_tool {
             folder.note("tool", "")?;
         }
         Ok(folder)
@@ -170,6 +176,7 @@ fn start(directory: PathBuf, program: &str) -> (Option<Run>, Option<String>) {
             directory,
             started: host_clock::running(),
             panicked: AtomicBool::new(false),
+            by_a_tool,
         });
     (run, notice)
 }
@@ -183,8 +190,9 @@ struct Unended {
 }
 
 /// Reports, counts and removes the runs of the crash directory `directory` that did not end well,
-/// and removes the oldest reports. Called while the hours are held.
-fn settle(directory: &Path) -> Vec<Unended> {
+/// and removes the oldest reports. A run that a tool started, `by_a_tool`, leaves those of the
+/// person to the person's next start, which shows them. Called while the hours are held.
+fn settle(directory: &Path, by_a_tool: bool) -> Vec<Unended> {
     let runs = directory.join(RUNS);
     let mut unended = Vec::new();
     let mut settled = Vec::new();
@@ -196,16 +204,23 @@ fn settle(directory: &Path) -> Vec<Unended> {
         match folder::look(&path) {
             Found::Left => continue,
             Found::Remains => {}
+            Found::Unended(facts, _) if by_a_tool && !facts.by_a_tool => continue,
             // The tool that started it saw how it ended.
             Found::Unended(facts, _) if facts.by_a_tool && facts.lasted().is_none() => {}
             Found::Unended(facts, _held) => {
                 let report = write_report(directory, &facts, &path);
-                hours = hours.map(|hours| hours.with_run(facts.lasted().unwrap_or(0), true));
+                let written = report.is_some();
                 unended.push(Unended {
                     started: facts.started,
                     how: report::ending(&facts),
                     report,
                 });
+                // Its folder holds all that is known of it: it stays, to be reported, counted and
+                // told of by the next start.
+                if !written {
+                    continue;
+                }
+                hours = hours.map(|hours| hours.with_run(facts.lasted().unwrap_or(0), true));
             }
         }
         settled.push(path);
@@ -224,7 +239,7 @@ fn settle(directory: &Path) -> Vec<Unended> {
             tracing::warn!(%error, "a run's folder stays: {}", path.display());
         }
     }
-    remove_older_reports(directory);
+    remove_older_reports(directory, &unended);
     unended
 }
 
@@ -259,7 +274,8 @@ fn notice(unended: &[Unended]) -> Option<String> {
             "Its report is {}. Nothing sent it: read it, then attach it to an issue if you wish",
             report.display()
         ),
-        None => "Its report could not be written, as the log says".to_owned(),
+        None => "Its report could not be written, as the log says: the next start tries again"
+            .to_owned(),
     };
     Some(format!("{which}{started} {}. {report}", last.how))
 }
@@ -296,12 +312,16 @@ fn hold_hours(directory: &Path) -> Option<HeldFile> {
 }
 
 /// Removes the reports of `directory` but the [`REPORTS_KEPT`] newest, by their names, which start
-/// with their time.
-fn remove_older_reports(directory: &Path) {
+/// with their time, and those of `told`, whose time a clock that was behind may have made old.
+fn remove_older_reports(directory: &Path, told: &[Unended]) {
     let reports = folder::names_in(directory, REPORT);
     let older = reports.len().saturating_sub(REPORTS_KEPT);
     for name in &reports[..older] {
-        if let Err(error) = fs::remove_file(directory.join(name)) {
+        let path = directory.join(name);
+        if told.iter().any(|run| run.report.as_ref() == Some(&path)) {
+            continue;
+        }
+        if let Err(error) = fs::remove_file(path) {
             tracing::warn!(%error, "an older crash report stays: {name}");
         }
     }
@@ -315,9 +335,12 @@ impl Run {
 
     /// The run ends: well, its time counted and its folder removed; or by a panic, which `unwinds`
     /// or ended its loop, its report written and its folder left to the next start, which tells of it and
-    /// counts it.
+    /// counts it. The hours of a run that a tool started are not a person's: they are not counted.
     fn end(&self, unwinds: bool) {
-        caught::disarm();
+        if caught::disarm() {
+            // Another thread crashed meanwhile: the next start tells of it.
+            return;
+        }
         let path = self.folder.path();
         if unwinds || self.panicked.load(Ordering::Relaxed) {
             if let Err(error) = self.folder.note("panicked", &self.lasted().to_string()) {
@@ -336,7 +359,7 @@ impl Run {
         let counting = hold_hours(&self.directory);
         self.folder.close();
         self.folder.let_go();
-        if counting.is_some() {
+        if counting.is_some() && !self.by_a_tool {
             let counted = Hours::read(&self.directory).and_then(|hours| {
                 hours
                     .with_run(self.lasted(), false)
@@ -439,6 +462,19 @@ mod tests {
     }
 
     #[test]
+    fn a_report_just_written_is_kept_though_its_clock_was_behind() {
+        let directory = Directory::new("behind");
+        for day in 0..REPORTS_KEPT {
+            let name = format!("{REPORT}2026010{}T00000{}Z-1.txt", day / 10, day % 10);
+            fs::write(directory.0.join(name), b"a report").expect("written");
+        }
+        directory.run("19700101T000000Z-1", b"# run 1\nstarted 0\n");
+        let unended = settle(&directory.0, false);
+        let report = unended[0].report.as_ref().expect("a report");
+        assert!(report.exists(), "{}", report.display());
+    }
+
+    #[test]
     fn a_damaged_folder_is_a_crash_all_the_same() {
         let directory = Directory::new("damaged");
         // As a power cut leaves them.
@@ -453,7 +489,7 @@ mod tests {
             fs::write(path.join("log-0"), b"not a number\n\xff\xfe\n").expect("written");
             fs::write(path.join("panic-0000000000"), b"\xff").expect("written");
         }
-        let unended = settle(&directory.0);
+        let unended = settle(&directory.0, false);
         assert_eq!(unended.len(), runs.len());
         assert!(
             unended.iter().all(|run| run.report.is_some()),
@@ -471,7 +507,7 @@ mod tests {
         let half = directory.0.join(RUNS).join("half");
         fs::create_dir(&half).expect("made");
         fs::write(half.join("log-0"), "0\n").expect("written");
-        assert_eq!(settle(&directory.0), []);
+        assert_eq!(settle(&directory.0, false), []);
         assert!(later.join("run").exists());
         assert!(!half.exists());
         assert!(!directory.0.join("hours").exists(), "nothing to count");
@@ -482,8 +518,8 @@ mod tests {
         let directory = Directory::new("hours");
         fs::write(directory.0.join("hours"), "# hours 9\nages 3\n").expect("written");
         directory.run("one", b"# run 1\nstarted 5\n");
-        assert_eq!(settle(&directory.0).len(), 1);
-        assert_eq!(settle(&directory.0), []);
+        assert_eq!(settle(&directory.0, false).len(), 1);
+        assert_eq!(settle(&directory.0, false), []);
         let hours = fs::read_to_string(directory.0.join("hours")).expect("read");
         assert_eq!(hours, "# hours 9\nages 3\n");
     }
@@ -495,7 +531,7 @@ mod tests {
             let name = format!("{REPORT}202701{number:02}T000000Z-1.txt");
             fs::write(directory.0.join(name), "").expect("written");
         }
-        settle(&directory.0);
+        settle(&directory.0, false);
         let kept = folder::names_in(&directory.0, REPORT);
         assert_eq!(kept.len(), REPORTS_KEPT);
         assert_eq!(kept[0], "crash-20270103T000000Z-1.txt");

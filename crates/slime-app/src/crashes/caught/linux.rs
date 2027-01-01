@@ -131,7 +131,7 @@ extern "C" fn catch(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_v
             &ready.crash,
             format_args!(
                 "signal {signal} {} {:x}",
-                sender(info),
+                u8::from(sent_by_another(info)),
                 address(signal, info)
             ),
         )?;
@@ -166,19 +166,19 @@ extern "C" fn catch(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_v
     }
 }
 
-/// The process that sent the signal of `info`, 0 for the kernel and for the program itself.
-fn sender(info: &libc::siginfo_t) -> libc::pid_t {
+/// Whether another process sent the signal of `info`, rather than the kernel or the program itself.
+fn sent_by_another(info: &libc::siginfo_t) -> bool {
     if info.si_code > 0 {
-        return 0;
+        return false;
     }
     #[expect(
         unsafe_code,
         reason = "a field of a union of C's, and a call to the system"
     )]
-    // SAFETY: a signal that a process sent, whose code is zero or below, carries its number; the
-    // other takes nothing and never fails.
+    // SAFETY: a signal that a process sent, whose code is zero or below, carries its number, 0 for
+    // one of another container; the other takes nothing and never fails.
     let (sender, own) = unsafe { (info.si_pid(), libc::getpid()) };
-    if sender == own { 0 } else { sender }
+    sender != own
 }
 
 /// The address at which the kernel says that `signal` came, 0 where it says none.
@@ -224,10 +224,11 @@ fn thread(crash: &File) -> io::Result<()> {
 /// Writes [`STACK_BYTES`] of the stack from `top` on, but for what may not be read: past where the
 /// stack begins, and the guard below it, in which `top` is once the stack overflowed.
 fn keep_stack(stack: &File, top: usize) {
+    // `top` may be anything in a program that crashed, the end of the addresses included.
     /// No part crosses a page: the kernel may refuse the whole of one that it cannot read to its end.
     const PART: usize = 1 << 10;
     let mut from = top;
-    while from < top.saturating_add(STACK_BYTES) {
+    while from - top < STACK_BYTES {
         let length = PART - from % PART;
         #[expect(unsafe_code, reason = "a call to the system")]
         // SAFETY: nothing here reads the address: the kernel does, which refuses the call where it
@@ -239,7 +240,10 @@ fn keep_stack(stack: &File, top: usize) {
                 length,
             );
         }
-        from += length;
+        let Some(next) = from.checked_add(length) else {
+            return;
+        };
+        from = next;
     }
 }
 
@@ -270,7 +274,7 @@ pub(super) fn read(text: &str, folder: &Path) -> Caught {
     caught
 }
 
-/// The signal, its sender and its address of `value`, in words.
+/// The signal, whether another process sent it, and its address of `value`, in words.
 fn cause(value: &str) -> String {
     let mut words = value.split(' ');
     let signal: Option<c_int> = words.next().and_then(|word| word.parse().ok());
@@ -279,7 +283,7 @@ fn cause(value: &str) -> String {
         || format!("the signal {value}"),
         |(_, name)| (*name).to_owned(),
     );
-    if words.next().is_some_and(|sender| sender != "0") {
+    if words.next().is_some_and(|by_another| by_another == "1") {
         cause.push_str("; another program sent the signal");
     }
     if let Some(address) = words.next().filter(|address| *address != "0") {
@@ -377,6 +381,19 @@ mod tests {
     }
 
     #[test]
+    fn a_stack_at_the_end_of_the_addresses_ends() {
+        let path = std::env::temp_dir().join(format!("slime-app-stack-{}", std::process::id()));
+        let file = File::create(&path).expect("created");
+        for top in [usize::MAX, usize::MAX - 255, usize::MAX - STACK_BYTES, 0, 8] {
+            keep_stack(&file, top);
+        }
+        // No program reads there.
+        let length = file.metadata().expect("its size").len();
+        std::fs::remove_file(&path).expect("removed");
+        assert_eq!(length, 0);
+    }
+
+    #[test]
     fn what_a_crash_left_half_written_still_reads() {
         let whole =
             format!("after 12\nsignal 11 0 8\nplace 55d0c0100042\nthread main\nmaps\n{MAPS}");
@@ -392,10 +409,7 @@ mod tests {
         for cut in 0..whole.len() {
             let _ = read(&whole[..cut], nowhere).text();
         }
-        assert!(cause("11 42 0").ends_with("another program sent the signal"));
-        assert_eq!(
-            cause("99 x"),
-            "the signal 99 x; another program sent the signal"
-        );
+        assert!(cause("11 1 0").ends_with("another program sent the signal"));
+        assert_eq!(cause("99 x"), "the signal 99 x");
     }
 }
