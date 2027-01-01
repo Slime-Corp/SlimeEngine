@@ -174,10 +174,12 @@ impl Caught {
                 let _ = writeln!(text, "  {place}");
             }
         }
-        text.push_str(
+        text.push_str(if cfg!(windows) {
+            "With the same build and its `.pdb` file, a debugger names each place.\n"
+        } else {
             "With the same build, `addr2line -f -C -i -e <module> <offset>`, or a debugger, names \
-             each place.\n",
-        );
+             each place.\n"
+        });
         text
     }
 }

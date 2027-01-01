@@ -17,7 +17,7 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
   first, which costs memory and a start to each run; a library that writes a copy of the memory, which no person can read before giving it.
 - **What runs in a crashed program takes no lock, allocates nothing and cannot panic,** since another thread may hold the allocator's lock. Then the program ends as it would have: Rust still tells of a stack that
   overflowed, and the system keeps its own report.
-- **A place is the name of a module's file and an offset in it,** never a path. `addr2line` names it with the same build. The piece of the stack from which the calls are read stays in the run's folder, which the next start
+- **A place is the name of a module's file and an offset in it,** never a path. With the same build, `addr2line` names it on Linux, and a debugger on Windows. The piece of the stack from which the calls are read stays in the run's folder, which the next start
   removes: the report never holds it.
 - **What escapes is told without its cause:** a program killed, for lack of memory too, a machine that stopped, and on Windows a *fast fail*, by which Rust's abort ends the program there and of which Windows tells no
   one in it.
