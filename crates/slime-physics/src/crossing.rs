@@ -15,7 +15,7 @@ use crate::step::BLOCK;
 use crate::walls::Walls;
 
 /// How far over the plane of a triangle, in metres, what went into it is brought back. Half of it is far more than what a place loses on its grid, ten million kilometres from
-/// the origin: what comes down nearer than that to the plane is brought back too.
+/// the origin: what ends nearer than that to the plane, and would soon be in, is brought back too.
 const OVER: f64 = 1e-4;
 
 /// How many times the parts of a body are looked at, each time that one of them brought it back.
@@ -129,7 +129,7 @@ impl Crossing {
 
 impl Walls {
     /// How far what goes this way from there ends behind the plane of the first triangle that it goes into, and the direction out of it; nothing if it goes into none. One
-    /// that it ends over, by less than half of [`OVER`], counts as gone into. What is brought back so, and not to where it went in, keeps its way along the ground.
+    /// that it ends over, by less than half of [`OVER`], counts as gone into if it would be by going on for as long again. What is brought back so, and not to where it went in, keeps its way along the ground.
     fn entered(&self, from: DVec3, way: DVec3) -> Option<(f64, DVec3)> {
         let length = way.length();
         if length == 0.0 {
@@ -277,6 +277,39 @@ mod tests {
                     assert!(height > 0.4 * OVER, "{rank}, at {far} m: {height}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn what_goes_through_several_grounds_is_brought_back_over_the_first() {
+        let sheet = |height: f64| Ground {
+            position: DVec3::new(-5.0, height, -5.0),
+            ..Triangles::from_heights(2, 10.0, &[0.0; 4])
+                .expect("a square")
+                .into()
+        };
+        // More of them than it is looked at.
+        let down = [0.0, -0.01, -0.02, -0.03, -0.04, -0.045];
+        let mut up = down;
+        up.reverse();
+        for heights in [down, up] {
+            let none = Walls::new([]).expect("no wall");
+            let walls = none.with_grounds(heights.map(sheet)).expect("six sheets");
+            let mut state = State::new(Vec3::ZERO, 1.0 / 60.0);
+            let body = Body {
+                position: DVec3::new(0.3, 0.1, 0.2),
+                ..Body::default()
+            };
+            state.add(&body, &[Part::default()]).expect("a crate");
+            let mut crossing = Crossing::default();
+            crossing.begin(&state);
+            crossing.clear.push(0.0);
+            state.poses[0].advance(DVec3::Y * -0.15);
+            slime_tasks::team(Priority::Frame, 1, |team| {
+                crossing.end(team, &mut state, &walls);
+            });
+            let height = state.poses[0].position.y;
+            assert!((0.0..2.0 * OVER).contains(&height), "{heights:?}: {height}");
         }
     }
 
