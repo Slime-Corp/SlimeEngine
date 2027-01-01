@@ -7,8 +7,9 @@
 
 use slime_math::Vec3;
 
+use crate::bearing::Pressing;
 use crate::body::Surface;
-use crate::collide::{Flat, HOLD_SEVERAL, Point, Turned, holding_several};
+use crate::collide::{Chosen, Flat, HOLD_SEVERAL, Point, Whole, holding_several};
 use crate::contact::{Contact, Hold, Link, Touch};
 use crate::near::{Other, Placed};
 use crate::step::{Met, SAME_POINT};
@@ -37,6 +38,8 @@ struct Alongside {
     /// The face of each that looks at the other.
     faces: [Face; 2],
     surface: Surface,
+    /// If one of the two is a hull.
+    pressing: Option<Pressing>,
     /// As [`Met`]'s.
     offset: Vec3,
     arms: [Vec3; 2],
@@ -50,9 +53,21 @@ struct Face {
 }
 
 impl Face {
-    /// That of a box, whose centre is `arm` from its body's, which looks the most `towards` there.
-    fn of(shape: &Turned, arm: Vec3, towards: Vec3) -> Self {
+    /// That of a flat shape, whose centre is `arm` from its body's, which looks the most `towards` there.
+    fn of(shape: Whole, arm: Vec3, towards: Vec3) -> Self {
+        let Whole {
+            turned: shape,
+            solid,
+        } = shape;
         let along = shape.axes.transpose() * towards;
+        if let Some(solid) = solid {
+            let face = &solid.faces[solid.facing(along)];
+            let normal = shape.axes * face.normal;
+            return Self {
+                normal,
+                height: normal.dot(arm) + face.height,
+            };
+        }
         let axis = along.abs().max_position();
         let normal = shape.axis(axis) * along[axis].signum();
         Self {
@@ -120,15 +135,15 @@ impl Several {
         !self.alongside.is_empty() && (self.link, self.wall) != (*link, wall)
     }
 
-    /// Adds the contact of this rank in its block, whose part is of that one: two boxes that touch so.
+    /// Adds the contact of this rank in its block, whose part is of that one: two flat shapes that touch so.
     pub fn add(
         &mut self,
         (rank, part): (usize, usize),
         (link, wall): (Link, Option<u32>),
-        here: &Placed,
+        (here, whole): (&Placed, Whole),
         other: &Other,
         flat: &Flat,
-        surface: Surface,
+        (surface, pressing): (Surface, Option<Pressing>),
     ) {
         let arms = [here.arm, other.arm()];
         let begin = self.points.len() as u32;
@@ -141,10 +156,11 @@ impl Several {
             normal: flat.normal,
             points: (begin, self.points.len() as u32),
             faces: [
-                Face::of(&here.shape, arms[0], flat.normal),
-                Face::of(&other.shape, arms[1], -flat.normal),
+                Face::of(whole, arms[0], flat.normal),
+                Face::of(other.whole(), arms[1], -flat.normal),
             ],
             surface,
+            pressing,
             offset: other.offset,
             arms,
         });
@@ -181,15 +197,18 @@ impl Several {
                 let its = &self.alongside[first];
                 let (begin, end) = its.points;
                 let points = &self.points[begin as usize..end as usize];
-                block.met[its.contact as usize] = Some(Met::flat(
+                let met = Met::flat(
                     &block.contacts[its.contact as usize],
                     &block.placed[its.part as usize].shape.axes,
-                    (its.normal, points),
+                    (its.normal, points, its.pressing.as_ref()),
                     its.offset,
                     its.arms,
                     its.surface,
-                ));
-                links.push((its.contact, self.link));
+                );
+                if met.is_some() {
+                    block.met[its.contact as usize] = met;
+                    links.push((its.contact, self.link));
+                }
             }
         }
         self.alongside.clear();
@@ -232,13 +251,21 @@ impl Several {
             self.members.push((member.contact, 0));
         }
         let axes = &block.placed[first.part as usize].shape.axes;
-        holding_several(
-            &self.together,
-            &self.before,
-            first.normal,
-            axes,
-            &mut self.kept,
-        );
+        if let Some(pressing) = &first.pressing {
+            let before = self.before.iter().copied();
+            let held: Chosen<HOLD_SEVERAL> =
+                pressing.hold(&self.together, before, first.normal, axes);
+            self.kept.clear();
+            self.kept.extend(held.ranks());
+        } else {
+            holding_several(
+                &self.together,
+                &self.before,
+                first.normal,
+                axes,
+                &mut self.kept,
+            );
+        }
         let points = pushed(
             &self.together,
             &self.kept,
@@ -247,7 +274,7 @@ impl Several {
         );
         let all: f32 = points.iter().flatten().map(|(_, push)| push).sum();
         // If they are two, each has one point of two, so that both hold everywhere.
-        let count = if self.kept.len() > 4 { 2 } else { 1 };
+        let count = self.kept.len().div_ceil(4);
         let mut patch = Patch {
             solved: [NONE; 2],
             keepers: [[NONE; 4]; 2],
@@ -386,6 +413,7 @@ mod tests {
                 friction,
                 ..Surface::default()
             },
+            pressing: None,
             offset: Vec3::ZERO,
             arms: [Vec3::ZERO; 2],
         };

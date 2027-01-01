@@ -53,7 +53,7 @@ fn long_and_flat_things_land_and_lie_still() {
                 angular_velocity: vector(3.0).as_vec3(),
                 ..at(0.0, 2.0, 0.0)
             };
-            let id = world.add(body).unwrap();
+            let id = world.add(body.clone()).unwrap();
             let before = energy(&body);
             for step in 0..600 {
                 world.step(&walls);
@@ -101,7 +101,7 @@ fn what_spins_alone_keeps_its_energy_whatever_its_shape() {
                 ..Body::default()
             };
             let mut world = weightless();
-            let id = world.add(body).unwrap();
+            let id = world.add(body.clone()).unwrap();
             for step in 0..steps {
                 world.step(&nothing());
                 let ratio = energy(&world.body(id).unwrap()) / energy(&body);
@@ -127,7 +127,7 @@ fn what_spins_fast_keeps_its_energy_too() {
                     ..Body::default()
                 };
                 let mut world = weightless();
-                let id = world.add(body).unwrap();
+                let id = world.add(body.clone()).unwrap();
                 for _ in 0..if cfg!(debug_assertions) { 60 } else { 1_200 } {
                     world.step(&nothing());
                 }
@@ -178,7 +178,7 @@ fn a_crate_slides_over_a_floor_in_several_pieces() {
                 };
                 let [there, expected] = [&pieces, &whole].map(|walls| {
                     let mut world = world();
-                    let id = world.add(body).unwrap();
+                    let id = world.add(body.clone()).unwrap();
                     run(&mut world, walls, 60);
                     world.body(id).unwrap().position
                 });

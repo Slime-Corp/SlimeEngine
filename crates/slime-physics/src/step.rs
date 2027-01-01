@@ -10,11 +10,13 @@ use std::sync::Mutex;
 use slime_math::{DQuat, DVec3, Mat3, Quat, Quaternion, Real, Vec3, Vector3};
 use slime_tasks::{Priority, Team};
 
+use crate::bearing::{Pressing, Struck};
 use crate::body::{Surface, bounded_spin, bounded_velocity};
-use crate::collide::{Chosen, Flat, Point, boxes, four_of};
+use crate::collide::{Chosen, Flat, Point, Whole, boxes, four_of};
 use crate::colours::{Colours, NO_CONTACT};
 use crate::contact::{Contact, Kind, Link, Touch};
 use crate::crossing::Crossing;
+use crate::faceted::Comparing;
 use crate::footing::Footings;
 use crate::joined::{Block, Patch, Several};
 use crate::matter::Matter;
@@ -189,7 +191,7 @@ impl Scratch {
                     met,
                     placed: &self.placed,
                 };
-                meet_block(block, state, walls)
+                meet_block(block, state, walls, &self.inverse_inertias)
             },
         );
         state.contacts = contacts;
@@ -222,7 +224,9 @@ impl Scratch {
             state.footings.clear();
             return;
         }
-        let found = self.footings.find(team, state, walls, &self.placed);
+        let found = self
+            .footings
+            .find(team, state, walls, &self.placed, &self.inverse_inertias);
         state.footings.clear();
         self.crossing.begin(state);
         for found in found {
@@ -511,19 +515,29 @@ fn cut(contacts: &[Contact], state: &State, blocks: &mut Vec<Range<usize>>) {
 
 /// Finds where the shapes of these contacts touch: the ranks in the block of those that are there, in order, each with what it is between, then those
 /// that are solved as one.
-fn meet_block(mut block: Block, state: &State, walls: &Walls) -> (Vec<(u32, Link)>, Vec<Patch>) {
+fn meet_block(
+    mut block: Block,
+    state: &State,
+    walls: &Walls,
+    inverse_inertias: &[Mat3],
+) -> (Vec<(u32, Link)>, Vec<Patch>) {
     let mut links = Vec::with_capacity(block.contacts.len());
     let mut patches = Vec::new();
     let mut several = Several::default();
     let mut any_several = false;
-    // One for all, too large to be moved about.
-    let mut flat = Flat::default();
+    // One for all, so that their memory is kept.
+    let (mut flat, mut comparing) = (Flat::default(), Comparing::default());
     for rank in 0..block.contacts.len() {
         let contact = &mut block.contacts[rank];
         let part = state.parts.rank(contact.part);
         let here = &block.placed[part];
         let other = Other::of(contact, here, state, walls, block.placed);
-        let surface = state.pieces[part].part.surface.meet(&other.surface);
+        let its = &state.pieces[part].part;
+        let surface = its.surface.meet(&other.surface);
+        let whole = Whole {
+            turned: &here.shape,
+            solid: its.shape.solid(),
+        };
         let reach = reach(state, here, &other);
         let link = Link {
             body: here.body,
@@ -531,26 +545,49 @@ fn meet_block(mut block: Block, state: &State, walls: &Walls) -> (Vec<(u32, Link
             kind: Kind::of(&here.shape, &other.shape),
         };
         block.met[rank] = None;
+        let mut touch = |flat: &mut Flat| match (whole.solid, other.solid) {
+            (None, None) => boxes(&here.shape, &other.shape, other.offset, reach, flat),
+            _ => comparing.touch(whole, other.whole(), other.offset, reach, flat),
+        };
         let met = if link.kind != Kind::Flat {
-            Met::round(contact, here, &other, state, reach, surface)
-        } else if boxes(&here.shape, &other.shape, other.offset, reach, &mut flat) {
+            Met::round(contact, (here, whole), &other, state, reach, surface)
+        } else if touch(&mut flat) {
             let wall = contact.wall();
+            let is_hull = whole.solid.is_some() || other.solid.is_some();
+            let pressing = is_hull.then(|| Pressing {
+                bodies: [
+                    Struck::body(state, here.body as usize, inverse_inertias, here.arm),
+                    other.placed.map_or(Struck::wall(), |placed| {
+                        let arm = placed.arm - other.offset;
+                        Struck::body(state, placed.body as usize, inverse_inertias, arm)
+                    }),
+                ],
+                seconds: state.duration as f32,
+                reach,
+            });
             if !here.alone || other.placed.is_some_and(|other| !other.alone) {
                 if several.are_others(&link, wall) {
                     several.join(&mut block, &mut links, &mut patches);
                 }
-                several.add((rank, part), (link, wall), here, &other, &flat, surface);
+                several.add(
+                    (rank, part),
+                    (link, wall),
+                    (here, whole),
+                    &other,
+                    &flat,
+                    (surface, pressing),
+                );
                 any_several = true;
                 continue;
             }
-            Some(Met::flat(
+            Met::flat(
                 contact,
                 &here.shape.axes,
-                (flat.normal, flat.points()),
+                (flat.normal, flat.points(), pressing.as_ref()),
                 other.offset,
                 [here.arm, other.arm()],
                 surface,
-            ))
+            )
         } else {
             None
         };
@@ -605,35 +642,41 @@ fn move_body(
 }
 
 impl Met {
-    /// What two boxes meet by, that touch at these points along this normal. The part has these axes.
+    /// What two flat shapes meet by, that touch at these points along this normal, if any of these holds them. The part has these axes.
     pub fn flat(
         contact: &Contact,
         axes: &Mat3,
-        (normal, points): (Vec3, &[Point]),
+        (normal, points, pressing): (Vec3, &[Point], Option<&Pressing>),
         offset: Vec3,
         arms: [Vec3; 2],
         surface: Surface,
-    ) -> Self {
+    ) -> Option<Self> {
         let before = || {
             let place = |touch: Touch| touch.touched.then(|| *axes * touch.at);
             contact.touches.map(place)
         };
-        let chosen = four_of(points, before, normal);
+        let chosen = match pressing {
+            Some(pressing) => pressing.hold(points, before().into_iter().flatten(), normal, axes),
+            None => four_of(points, before, normal),
+        };
+        if chosen.ranks().is_empty() {
+            return None;
+        }
         let again = again(&contact.touches, points, &chosen, axes);
-        Self {
+        Some(Self {
             normal,
             points: pushed(points, &again),
             offset,
             arms,
             surface,
             radius: 0.0,
-        }
+        })
     }
 
     /// Where two shapes touch or are about to, one of which is round, if they are.
     fn round(
         contact: &Contact,
-        here: &Placed,
+        (here, whole): (&Placed, Whole),
         other: &Other,
         state: &State,
         reach: f32,
@@ -644,7 +687,7 @@ impl Met {
         // The bodies' spins take the two parts along too.
         let way = farther(way, other.placed.map_or(Vec3::ZERO, |other| other.way));
         let way = farther(way, -here.way);
-        let round = round(first, second, other.offset, way, reach)?;
+        let round = round(whole, other.whole(), other.offset, way, reach)?;
         let mut points = [None; 4];
         for (rank, point) in round.points.into_iter().enumerate() {
             points[rank] = point.map(|point| (point, contact.touches[rank].push));
@@ -710,7 +753,7 @@ fn pushed(all: &[Point], again: &Again) -> [Option<(Point, f32)>; 4] {
 ///
 /// Each also takes the place of the one that it was. The points are pushed one after the other, and a pile shakes when their order
 /// changes from one step to the next.
-fn again(touches: &[Touch; 4], all: &[Point], chosen: &Chosen, axes: &Mat3) -> Again {
+fn again(touches: &[Touch; 4], all: &[Point], chosen: &Chosen<4>, axes: &Mat3) -> Again {
     let mut points = [None; 4];
     // Those that were not there, which take what places are left.
     let (mut others, mut new) = ([0; 4], 0);

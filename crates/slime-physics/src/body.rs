@@ -115,9 +115,10 @@ impl Default for Body {
 
 /// One of the shapes that a [`Body`] is made of, held in it for good or until the game changes it. Those of one body may overlap, and never
 /// touch each other: each has its whole mass all the same.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Part {
-    /// The place of its centre from the body's origin, along the body's axes, in metres, at most 1 km along each.
+    /// The place of its centre from the body's origin, along the body's axes, in metres, at most 1 km along each. For a [hull](Shape::Hull), that of the origin that its points
+    /// are told from.
     pub position: Vec3,
     /// Its rotation from the body's, as a [`Body`]'s own.
     pub rotation: Quat,
@@ -149,9 +150,9 @@ impl Default for Part {
 }
 
 /// A shape that never moves.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Wall {
-    /// The place of its centre, as a [`Body`]'s.
+    /// The place of its centre, as a [`Body`]'s. For a [hull](Shape::Hull), that of the origin that its points are told from.
     pub position: DVec3,
     /// Its rotation, as a [`Body`]'s.
     pub rotation: Quat,
@@ -197,7 +198,7 @@ pub struct PartId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refused {
-    /// A position that is not a number, or too far: from the origin, or for a part, from its body's.
+    /// A position that is not a number, or too far: from the origin, or for a part, from its body's, or for a point of a hull, from the hull's.
     Position,
     /// A way that goes nowhere, too far, or that is not a number.
     Way,
@@ -217,13 +218,13 @@ pub enum Refused {
     Step,
     /// A triangle that names a corner which is not there.
     Corner,
-    /// A triangle too narrow to have a direction.
+    /// A triangle too narrow to have a direction, or a hull too thin.
     Flat,
     /// Heights whose last row is not full.
     Row,
-    /// A body without a part, a ground without a triangle.
+    /// A body without a part, a ground without a triangle, a hull without a point.
     Empty,
-    /// More than two thousand million parts, walls or grounds, or too many triangles.
+    /// More than two thousand million parts, walls or grounds, or too many triangles, or points or corners of a hull.
     Count,
 }
 
@@ -242,10 +243,10 @@ impl fmt::Display for Refused {
             Self::Pull => "the pull is not a number, or is too strong",
             Self::Step => "the step does not last between 0.1 ms and 0.1 s",
             Self::Corner => "the triangle names a corner that is not there",
-            Self::Flat => "the triangle is flat, or too narrow",
+            Self::Flat => "the triangle is flat, or too narrow, or the points of the hull are all but in one plane",
             Self::Row => "the last row of heights is not full",
-            Self::Empty => "the body would have no part, or the ground no triangle",
-            Self::Count => "there are too many parts, walls, grounds or triangles",
+            Self::Empty => "the body would have no part, the ground no triangle, or the hull no point",
+            Self::Count => "there are too many parts, walls, grounds or triangles, or too many points or corners in the hull",
         })
     }
 }
@@ -339,6 +340,30 @@ impl Part {
             return Err(Refused::Mass);
         }
         Ok(self)
+    }
+
+    /// The place of its centre of mass from the body's origin. The one way that it is worked out: two would differ by a rounding.
+    #[inline]
+    pub(crate) fn centre(&self) -> Vec3 {
+        placed(self.position, self.rotation, self.shape.centre())
+    }
+
+    /// From the body's axes to those that it can spin around without wandering.
+    pub(crate) fn own_rotation(&self) -> Quat {
+        self.shape
+            .own()
+            .map_or(self.rotation, |own| self.rotation * own)
+    }
+}
+
+/// Where the centre of a shape is, whose origin is there and which is turned so.
+#[inline]
+fn placed(position: Vec3, rotation: Quat, centre: Vec3) -> Vec3 {
+    if centre == Vec3::ZERO {
+        // To add a 0 would turn a −0 into 0.
+        position
+    } else {
+        position + rotation * centre
     }
 }
 

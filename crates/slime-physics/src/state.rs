@@ -44,7 +44,7 @@ pub(crate) struct State {
 }
 
 /// A part, and whose it is.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Piece {
     pub part: Part,
     /// The slot of its body.
@@ -196,11 +196,11 @@ impl State {
         let matter = Matter::of(parts.iter());
         let slot = self.bodies.add();
         let mut before = None;
-        for &part in parts {
-            before = Some(self.add_piece(part, slot, before));
+        for part in parts {
+            before = Some(self.add_piece(part.clone(), slot, before));
         }
         self.poses.push(Pose {
-            position: placed_centre(body, &matter),
+            position: placed_centre(body.position, body.rotation, matter.centre),
             rest: Vec3::ZERO,
             rotation: body.rotation,
         });
@@ -240,7 +240,8 @@ impl State {
         let body = &Body { rotation, ..*body };
         // One given back where it was read stays there to the last bit, with what is left of its last move.
         if given.position != now.position || given.rotation != now.rotation {
-            let position = placed_centre(body, &self.matters[rank]);
+            let centre = self.matters[rank].centre;
+            let position = placed_centre(body.position, body.rotation, centre);
             let pose = &mut self.poses[rank];
             if pose.position != position {
                 pose.position = position;
@@ -265,22 +266,18 @@ impl State {
         Ok(self.part_id(rank))
     }
 
-    /// Makes the part of this rank the one that [`Part::checked`] gave for `given`.
-    pub fn set_part(&mut self, rank: usize, part: Part, given: &Part) {
+    /// Makes the part of this rank the one that [`Part::checked`] gave for one that was turned as `given`.
+    pub fn set_part(&mut self, rank: usize, part: Part, given: Quat) {
         let now = self.pieces[rank].part.rotation;
         // One given back as it was read stays as it is to the last bit, as a body does.
-        let rotation = if given.rotation == now {
-            now
-        } else {
-            part.rotation
-        };
+        let rotation = if given == now { now } else { part.rotation };
         self.pieces[rank].part = Part { rotation, ..part };
         self.weigh_again(self.bodies.rank(self.pieces[rank].body));
     }
 
     /// Removes a part of a body that has others.
     pub fn remove_part(&mut self, rank: usize) -> Result<(), Refused> {
-        let (slot, Piece { body, next, .. }) = (self.parts.slot(rank), self.pieces[rank]);
+        let (slot, &Piece { body, next, .. }) = (self.parts.slot(rank), &self.pieces[rank]);
         let body = self.bodies.rank(body);
         let before = self
             .parts_of(body)
@@ -481,10 +478,10 @@ fn from_origin(centre: Vec3, rotation: Quat) -> DVec3 {
     rotation.as_dquat() * centre.as_dvec3()
 }
 
-/// Where the centre of mass of a body given so is.
-fn placed_centre(body: &Body, matter: &Matter) -> DVec3 {
-    if matter.centre == Vec3::ZERO {
-        return body.position;
+/// Where the centre of mass is, on the grid, of what is there and turned so, from whose origin it is `centre`.
+pub(crate) fn placed_centre(position: DVec3, rotation: Quat, centre: Vec3) -> DVec3 {
+    if centre == Vec3::ZERO {
+        return position;
     }
-    bounded_position(body.position + from_origin(matter.centre, body.rotation))
+    bounded_position(position + from_origin(centre, rotation))
 }

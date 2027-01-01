@@ -9,11 +9,15 @@
 use slime_math::{DVec3, Mat3, Vec3};
 use slime_tasks::Team;
 
+use crate::bearing::{Pressing, Struck};
 use crate::body::Surface;
 use crate::bounds::Bounds;
-use crate::collide::{Flat, HOLD_SEVERAL, PREFERENCE, Point, Turned, holding_on_ground};
+use crate::collide::{
+    Chosen, Flat, HOLD_SEVERAL, PREFERENCE, Point, Turned, Whole, holding_on_ground,
+};
 use crate::contact::{Contact, Hold, Kind, Link, WALL};
-use crate::facet::{Facet, Mover, Touching};
+use crate::facet::{Facet, Hulled, Laying, Mover, Touching};
+use crate::faceted::{Faceted, Shown};
 use crate::hash::Hash;
 use crate::joined::{SAME_WAY, pushed};
 use crate::near::{NOWHERE, Placed, REACH};
@@ -71,6 +75,7 @@ impl Footings {
         state: &State,
         walls: &Walls,
         placed: &[Placed],
+        inverse_inertias: &[Mat3],
     ) -> Vec<Found> {
         self.before.clear();
         self.before.resize(state.poses.len(), (0, 0));
@@ -88,7 +93,7 @@ impl Footings {
             let mut standing = Standing::default();
             for (body, &(begin, end)) in (block * BLOCK..).zip(before) {
                 let before = &state.footings[begin as usize..end as usize];
-                standing.stand(body, before, state, walls, placed);
+                standing.stand(body, before, state, walls, (placed, inverse_inertias));
             }
             standing.found
         })
@@ -125,6 +130,9 @@ struct Standing {
     grounds: Vec<u32>,
     near: Vec<(u32, Corners)>,
     flat: Flat,
+    /// Of a hull, along the axes of the ground being looked at.
+    seen: Faceted,
+    laying: Laying,
     alongs: Vec<Along>,
     points: Vec<Held>,
     /// Of the footing being made, as [`holding_on_ground`] and [`pushed`] take them.
@@ -144,7 +152,7 @@ impl Standing {
         before: &[Footing],
         state: &State,
         walls: &Walls,
-        placed: &[Placed],
+        (placed, inverse_inertias): (&[Placed], &[Mat3]),
     ) {
         self.alongs.clear();
         self.points.clear();
@@ -152,7 +160,9 @@ impl Standing {
         for part in state.parts_of(body) {
             let first = self.alongs.len();
             // What is not near the shape is farther from its centre than it is thin.
-            self.clear = self.clear.min(placed[part].shape.thinnest());
+            let solid = state.pieces[part].part.shape.solid();
+            let thinnest = solid.map_or(placed[part].shape.thinnest(), |solid| solid.thinnest);
+            self.clear = self.clear.min(thinnest);
             self.touch(part, state, walls, &placed[part]);
             self.leave_least(first);
         }
@@ -193,7 +203,7 @@ impl Standing {
                 .filter(|(_, on)| **on == Some(rank))
                 .map(|(footing, _)| &footing.contact);
             if self.alongs[rank].kind == Kind::Flat {
-                self.lay(rank, those, before, state, placed);
+                self.lay(rank, those, before, state, (placed, inverse_inertias));
             } else {
                 self.roll(rank, those, before, state, placed);
             }
@@ -207,8 +217,9 @@ impl Standing {
         let centre = state.poses[body].position + here.arm.as_dvec3();
         let way = velocity * state.duration;
         let fall = state.pull.as_dvec3() * (0.5 * state.duration * state.duration);
-        let near = |centre: DVec3, shape: &Turned, way: DVec3, fall: DVec3| {
-            Bounds::around(centre, shape)
+        let solid = state.pieces[part].part.shape.solid();
+        let near = |centre: DVec3, turned: &Turned, way: DVec3, fall: DVec3| {
+            Bounds::around(centre, Whole { turned, solid })
                 .swept(way)
                 .swept(fall)
                 .grown(f64::from(REACH + here.turn))
@@ -244,9 +255,20 @@ impl Standing {
                 });
             });
             self.near.sort_unstable_by_key(|(index, _)| *index);
+            let whole = Whole {
+                turned: &shape,
+                solid,
+            };
+            // Taken out while the rest is written in.
+            let mut seen = std::mem::take(&mut self.seen);
+            let hull = whole.solid.map(|solid| {
+                seen.see(Shown::new(whole), &shape.axes, Vec3::ZERO);
+                Hulled { solid, seen: &seen }
+            });
             let mover = Mover {
                 built,
                 shape,
+                hull,
                 way: (own * farther(way.as_vec3(), here.way).as_dvec3()).as_vec3(),
                 reach,
                 turns: 2.0 * (reach - REACH),
@@ -260,6 +282,7 @@ impl Standing {
                 gap: f32::INFINITY,
             };
             self.meet(&mover, centre, &laid.axes.as_mat3(), any, first);
+            self.seen = seen;
         }
     }
 
@@ -287,7 +310,10 @@ impl Standing {
                 }
             };
             if any.kind == Kind::Flat {
-                let on = mover.box_on(&facet, &mut self.flat);
+                let Some(lies) = mover.lies(&facet) else {
+                    continue;
+                };
+                let on = mover.flat_on(&facet, lies, &mut self.laying, &mut self.flat);
                 if let Some(on) = on {
                     hold(
                         on,
@@ -295,7 +321,8 @@ impl Standing {
                     );
                 }
                 if on.is_none_or(|on| !on.is_across)
-                    && let Some(over) = mover.box_over(&facet, &mut self.flat)
+                    && let Some(over) =
+                        mover.flat_over(&facet, lies, &mut self.laying, &mut self.flat)
                 {
                     hold(
                         over,
@@ -382,7 +409,7 @@ impl Standing {
         points: std::ops::Range<usize>,
         before: impl Iterator<Item = &'a Contact>,
         state: &State,
-        placed: &[Placed],
+        (placed, inverse_inertias): (&[Placed], &[Mat3]),
     ) {
         if points.is_empty() {
             return;
@@ -405,13 +432,22 @@ impl Standing {
             hold = hold.and(contact.hold);
             usual = usual.and(contact.usual);
         }
-        holding_on_ground(
-            &self.together,
-            &self.before,
-            -along.normal,
-            &here.shape.axes,
-            &mut self.kept,
-        );
+        let body = here.body as usize;
+        let (up, axes) = (-along.normal, &here.shape.axes);
+        if state.pieces[along.part].part.shape.solid().is_some() {
+            let struck = Struck::body(state, body, inverse_inertias, here.arm);
+            let pressing = Pressing {
+                bodies: [struck, Struck::wall()],
+                seconds: state.duration as f32,
+                reach: reach_of(state, state.velocities[body].linear, here.turn),
+            };
+            let before = self.before.iter().copied();
+            let held: Chosen<HOLD_SEVERAL> = pressing.hold(&self.together, before, up, axes);
+            self.kept.clear();
+            self.kept.extend(held.ranks());
+        } else {
+            holding_on_ground(&self.together, &self.before, up, axes, &mut self.kept);
+        }
         let points = pushed(
             &self.together,
             &self.kept,
@@ -420,7 +456,7 @@ impl Standing {
         );
         let all: f32 = points.iter().flatten().map(|(_, push)| push).sum();
         // If they are two, each has one point of two, so that both hold everywhere.
-        let count = if self.kept.len() > 4 { 2 } else { 1 };
+        let count = self.kept.len().div_ceil(4);
         for solved in 0..count {
             let mut its = [None; 4];
             for (place, rank) in (solved..HOLD_SEVERAL).step_by(count).take(4).enumerate() {
@@ -462,7 +498,7 @@ impl Standing {
             contact.rolling += its.rolling;
         }
         let mut its = [None; 4];
-        let bearing = bearing(&self.points[points], along.kind);
+        let bearing = rolling_on(&self.points[points], along.kind);
         for (place, point) in bearing.into_iter().enumerate() {
             its[place] = point.map(|point| (point, pushes[place]));
         }
@@ -516,7 +552,7 @@ fn same_way(alongs: &mut Vec<Along>, first: usize, along: Along) -> usize {
 }
 
 /// The points that hold what is round, of these: one for a ball, two at most for a capsule, each in the place of its half.
-fn bearing(points: &[Held], kind: Kind) -> [Option<Point>; 2] {
+fn rolling_on(points: &[Held], kind: Kind) -> [Option<Point>; 2] {
     let by = |is_better: fn(&Held, &Held) -> bool| {
         points
             .iter()
@@ -569,7 +605,7 @@ mod tests {
         };
         let borne = |points: &[(f32, f32)], kind| {
             let points: Vec<Held> = points.iter().copied().map(held).collect();
-            bearing(&points, kind).map(|point| point.map(|point| point.at.x))
+            rolling_on(&points, kind).map(|point| point.map(|point| point.at.x))
         };
         // The bump takes the place of the end that is the farthest.
         let bump = [(-1.0, 0.01), (0.2, -0.001), (1.0, 0.012)];

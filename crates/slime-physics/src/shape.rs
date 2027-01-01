@@ -1,16 +1,18 @@
 //! The shapes that bodies and walls have.
 //!
 //! Each is seen as all that lies within a *radius* of a *core*, a box along its own axes: the whole box, with no radius; the box flattened
-//! to a point, for a ball; to a segment, for a capsule. What bounds a shape, and how far a turn takes it, are then told once for all.
+//! to a point, for a ball; to a segment, for a capsule. What bounds a shape, and how far a turn takes it, are then told once for all. A [hull](crate::hull) is seen so as the box
+//! around it, and what it is in this box is told apart.
 
-use slime_math::Vec3;
+use slime_math::{Quat, Vec3};
 
 use crate::body::Refused;
+use crate::hull::{Hull, Solid};
 
 /// What a [`Body`](crate::Body) or a [`Wall`](crate::Wall) is, around its centre and along its own axes.
 ///
-/// Each size is from 1 mm to 1 km.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Each size is from 1 mm to 1 km, but for those of a hull, which [`Hull::new`] bounds.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Shape {
     /// A box.
     Box {
@@ -29,6 +31,8 @@ pub enum Shape {
         /// Of the rod and of its ends, in metres.
         radius: f32,
     },
+    /// The smallest convex shape around some points. Its centre of mass is wherever they put it: what places the shape places the origin that they are told from.
+    Hull(Hull),
 }
 
 /// A size, in metres.
@@ -42,14 +46,36 @@ impl Shape {
             Self::Box { half_size } => half_size,
             Self::Ball { .. } => Vec3::ZERO,
             Self::Capsule { half_length, .. } => Vec3::new(0.0, half_length, 0.0),
+            Self::Hull(ref hull) => hull.solid().half_size,
         }
+    }
+
+    /// What it is made of, if it is a hull.
+    #[inline]
+    pub(crate) fn solid(&self) -> Option<&Solid> {
+        match self {
+            Self::Hull(hull) => Some(hull.solid()),
+            _ => None,
+        }
+    }
+
+    /// Its centre of mass, from what places it: nothing but for a hull.
+    #[inline]
+    pub(crate) fn centre(&self) -> Vec3 {
+        self.solid().map_or(Vec3::ZERO, |solid| solid.centre)
+    }
+
+    /// From the axes that it is told along to those that it can spin around without wandering; nothing if they are the same.
+    #[inline]
+    pub(crate) fn own(&self) -> Option<Quat> {
+        self.solid().and_then(|solid| solid.own)
     }
 
     /// How far it goes around its core.
     #[inline]
     pub(crate) fn radius(&self) -> f32 {
         match *self {
-            Self::Box { .. } => 0.0,
+            Self::Box { .. } | Self::Hull(_) => 0.0,
             Self::Ball { radius } | Self::Capsule { radius, .. } => radius,
         }
     }
@@ -63,6 +89,8 @@ impl Shape {
                 half_length,
                 radius,
             } => [half_length, radius, radius],
+            // Built within its bounds.
+            Self::Hull(_) => return Ok(()),
         };
         if sizes.iter().all(|size| SIZES.contains(size)) {
             Ok(())
@@ -71,7 +99,7 @@ impl Shape {
         }
     }
 
-    /// How hard it is to turn around each of its axes, in kg·m², its mass spread evenly through it.
+    /// How hard it is to turn around each of its [`own`](Self::own) axes, in kg·m², its mass spread evenly through it.
     pub(crate) fn inertia(&self, mass: f32) -> Vec3 {
         match *self {
             Self::Box { half_size } => {
@@ -98,6 +126,7 @@ impl Shape {
                     + ends * (0.4 * square + length + 0.75 * half_length * radius);
                 Vec3::new(across, along, across)
             }
+            Self::Hull(ref hull) => hull.solid().inertia(mass),
         }
     }
 }

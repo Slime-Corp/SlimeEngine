@@ -4,11 +4,14 @@ use slime_math::{DVec3, Mat3};
 
 use crate::body::{Refused, Surface, Wall, checked_pose};
 use crate::bounds::{Bounds, Through, Tree};
-use crate::collide::Turned;
+use crate::collide::{Turned, Whole};
 use crate::ground::{Ground, Laid, UNDER};
 use crate::hash::Hash;
+use crate::hull::Hull;
 use crate::layers::Layers;
 use crate::ray::{Entry, Line};
+use crate::shape::Shape;
+use crate::state::placed_centre;
 
 /// The shapes and the grounds that never move, which a [`World`](crate::World) is given at each step.
 ///
@@ -27,12 +30,24 @@ pub struct Walls {
 }
 
 /// A wall, as the search for contacts reads it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Fixed {
+    /// Of its centre, on the grid.
     pub position: DVec3,
     pub shape: Turned,
+    /// If it is one.
+    hull: Option<Hull>,
     pub surface: Surface,
     pub layers: Layers,
+}
+
+impl Fixed {
+    pub fn whole(&self) -> Whole<'_> {
+        Whole {
+            turned: &self.shape,
+            solid: self.hull.as_ref().map(Hull::solid),
+        }
+    }
 }
 
 impl Walls {
@@ -58,9 +73,14 @@ impl Walls {
             hash.shape(&wall.shape);
             hash.surface(&wall.surface);
             // Not its layers, which no step reads: bodies need not look for their neighbours again when they alone change.
+            let hull = match &wall.shape {
+                Shape::Hull(hull) => Some(hull.clone()),
+                _ => None,
+            };
             fixed.push(Fixed {
-                position,
+                position: placed_centre(position, rotation, wall.shape.centre()),
                 shape: Turned::new(&wall.shape, Mat3::from_quat(rotation)),
+                hull,
                 surface: wall.surface,
                 layers: wall.layers,
             });
@@ -68,7 +88,7 @@ impl Walls {
         let mut tree = Tree::default();
         let bounds = fixed
             .iter()
-            .map(|wall| Bounds::around(wall.position, &wall.shape));
+            .map(|wall| Bounds::around(wall.position, wall.whole()));
         tree.build_to_last(&bounds.collect::<Vec<_>>());
         let sizes = fixed.iter().map(|wall| wall.shape.farthest());
         Ok(Self {

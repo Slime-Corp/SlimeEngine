@@ -177,6 +177,10 @@ fn lowest(body: &Body) -> f64 {
             half_length,
             radius,
         } => up.y.abs() * half_length + radius,
+        Shape::Hull(ref hull) => {
+            let under = hull.corners().map(|corner| -up.dot(corner));
+            under.fold(f32::NEG_INFINITY, f32::max)
+        }
     };
     body.position.y - f64::from(reached)
 }
@@ -236,7 +240,7 @@ fn a_plate_on_a_hundred_crates_stands() {
         mass: 100.0,
         ..at(1.35, 0.25, 1.35)
     };
-    let id = world.add(plate).unwrap();
+    let id = world.add(plate.clone()).unwrap();
     for step in 0..10 * SECOND {
         world.step(&walls);
         let moved = world.body(id).unwrap().position.distance(plate.position);
@@ -360,10 +364,10 @@ fn a_wall_added_elsewhere_moves_no_pile() {
     };
     let elsewhere = Wall {
         position: DVec3::Y * 100.0,
-        ..level
+        ..level.clone()
     };
     let (one, two) = (
-        Walls::new([level]).unwrap(),
+        Walls::new([level.clone()]).unwrap(),
         Walls::new([level, elsewhere]).unwrap(),
     );
     let places_after = |second: &Walls| {
@@ -452,7 +456,7 @@ fn a_crate_bears_another_a_hundred_times_heavier() {
         mass: 1000.0,
         ..at(0.0, 1.5, 0.0)
     };
-    let ids = [light, heavy].map(|body| world.add(body).unwrap());
+    let ids = [light.clone(), heavy.clone()].map(|body| world.add(body).unwrap());
     for step in 0..60 * SECOND {
         world.step(&walls);
         let moved = farthest(&places(&world, &ids), &[light.position, heavy.position]);

@@ -89,10 +89,16 @@ fn everything(count: usize) -> Scene {
     let bodies = std::iter::once(plate).chain(bodies);
     let furniture = common::furniture(count + 1).into_iter();
     let apart = bodies.zip(furniture).enumerate();
+    let mut random = common::Random(3);
     let apart = apart.map(|(rank, (body, (_, parts)))| {
         let (body, part) = body.apart();
-        // One of three is of several shapes.
-        (body, if rank % 3 == 1 { parts } else { vec![part] })
+        // One of three is of several shapes, and one of four of stones.
+        let parts = if rank % 3 == 1 { parts } else { vec![part] };
+        if rank % 4 == 2 {
+            (body, common::in_stone(&mut random, parts))
+        } else {
+            (body, parts)
+        }
     });
     scene.bodies = apart.collect();
     scene

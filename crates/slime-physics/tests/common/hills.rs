@@ -1,9 +1,9 @@
 //! A surface of triangles that is also a function: what the crate finds on it is held against that.
 
 use slime_math::DVec3;
-use slime_physics::{Shape, Triangles};
+use slime_physics::{Hull, Shape, Triangles};
 
-use super::{Body, Random};
+use super::{Body, Random, Weighed};
 
 /// Heights whose surface is known by a function.
 pub struct Hills {
@@ -193,15 +193,16 @@ impl Hills {
     pub fn depth(&self, body: &Body) -> f64 {
         let rotation = body.rotation.as_dquat().normalize();
         let mut deepest = f64::NEG_INFINITY;
-        let half = match body.shape {
+        let half = match &body.shape {
             Shape::Box { half_size } => half_size.as_dvec3(),
+            Shape::Hull(hull) => return self.depth_of_hull(hull, body),
             Shape::Ball { radius } | Shape::Capsule { radius, .. } => {
-                let half = if let Shape::Capsule { half_length, .. } = body.shape {
-                    f64::from(half_length)
+                let half = if let Shape::Capsule { half_length, .. } = &body.shape {
+                    f64::from(*half_length)
                 } else {
                     0.0
                 };
-                let radius = f64::from(radius);
+                let radius = f64::from(*radius);
                 for step in -16..=16 {
                     let at =
                         body.position + rotation * (DVec3::Y * (half * f64::from(step) / 16.0));
@@ -236,6 +237,41 @@ impl Hills {
                     let seen = rotation.inverse() * (at - body.position);
                     let depth = half - seen.abs();
                     deepest = deepest.max(depth.x.min(depth.y).min(depth.z));
+                }
+            }
+        }
+        deepest
+    }
+
+    /// As [`depth`](Self::depth): by all that is between two of its corners, for its edges are among these.
+    fn depth_of_hull(&self, hull: &Hull, body: &Body) -> f64 {
+        let rotation = body.rotation.as_dquat().normalize();
+        let corners: Vec<DVec3> = hull
+            .corners()
+            .map(|corner| body.position + rotation * corner.as_dvec3())
+            .collect();
+        let mut deepest = f64::NEG_INFINITY;
+        for (rank, &from) in corners.iter().enumerate() {
+            for &to in &corners[rank + 1..] {
+                for step in 0..=8 {
+                    let at = from.lerp(to, f64::from(step) / 8.0);
+                    if self.is_within(at) {
+                        let under = self.plane(at, at) - at.y;
+                        if under > 0.0 && under > deepest {
+                            deepest = deepest.max(-self.over(at, under));
+                        }
+                    }
+                }
+            }
+        }
+        let weighed = Weighed::of(hull);
+        let size = hull.corners().map(|corner| f64::from(corner.length()));
+        for corners in self.around(body.position, size.fold(0.0, f64::max)) {
+            for side in 0..3 {
+                for step in 0..16 {
+                    let at = corners[side].lerp(corners[(side + 1) % 3], f64::from(step) / 16.0);
+                    let seen = rotation.inverse() * (at - body.position);
+                    deepest = deepest.max(-weighed.over(seen));
                 }
             }
         }

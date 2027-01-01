@@ -41,10 +41,13 @@ impl Hash {
         }
     }
 
-    /// Of a core and of what is around it, which no two shapes share.
+    /// Of a core and of what is around it, which no two shapes share, but for hulls, which have a hash of their own.
     pub fn shape(&mut self, shape: &Shape) {
         self.vector(shape.core());
         self.number(shape.radius());
+        if let Some(solid) = shape.solid() {
+            self.word(solid.hash);
+        }
     }
 
     pub fn surface(&mut self, surface: &Surface) {

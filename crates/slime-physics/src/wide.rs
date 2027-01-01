@@ -128,6 +128,24 @@ impl Neg for Wide {
 
 impl WideVec3 {
     #[inline(always)]
+    pub fn splat(vector: Vec3) -> Self {
+        Self {
+            x: Wide::splat(vector.x),
+            y: Wide::splat(vector.y),
+            z: Wide::splat(vector.z),
+        }
+    }
+
+    #[inline(always)]
+    pub fn cross(self, other: Self) -> Self {
+        Self {
+            x: self.y * other.z - self.z * other.y,
+            y: self.z * other.x - self.x * other.z,
+            z: self.x * other.y - self.y * other.x,
+        }
+    }
+
+    #[inline(always)]
     pub fn dot(self, other: Self) -> Wide {
         let first = self.x * other.x;
         self.z.mul_add(other.z, self.y.mul_add(other.y, first))

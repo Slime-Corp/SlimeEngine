@@ -5,9 +5,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Body, World, at, boxed, floor, ground, heap, mixed, run, world};
+use common::{Body, Random, World, at, boxed, floor, ground, heap, mixed, run, world};
 use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{BodyId, Part, Settings, Shape, Snapshot, Surface, Walls};
+use slime_physics::{BodyId, Hull, Part, Settings, Shape, Snapshot, Surface, Walls};
 
 /// The hash of the world after each of these steps.
 fn hashes(world: &mut World, walls: &Walls, steps: usize) -> Vec<u64> {
@@ -135,7 +135,7 @@ fn the_hash_sees_the_last_bit_of_every_part_of_a_body() {
         world.hash()
     };
     let more = |number: f32| f32::from_bits(number.to_bits() + 1);
-    let mut changed = [body; 14];
+    let mut changed = [(); 18].map(|()| body.clone());
     changed[0].position.z += 1.0 / f64::from(1 << 19);
     changed[1].rotation = Quat::from_rotation_y(1e-3);
     changed[2].shape = boxed(Vec3::new(0.5, more(0.5), 0.5));
@@ -157,11 +157,24 @@ fn the_hash_sees_the_last_bit_of_every_part_of_a_body() {
         half_length,
         radius: more(0.5),
     };
+    // The hull of its corners, then with one of them farther by half a millimetre, all of them aside by one, and one of them less.
+    let corners: Vec<Vec3> = match common::box_of_corners(Vec3::splat(0.5)) {
+        Shape::Hull(hull) => hull.corners().collect(),
+        _ => unreachable!(),
+    };
+    let hull = |points: &[Vec3]| Shape::Hull(Hull::new(points).unwrap());
+    let mut farther = corners.clone();
+    farther[7] *= 1.001;
+    let aside: Vec<Vec3> = corners.iter().map(|at| *at + Vec3::X * 0.001).collect();
+    changed[14].shape = hull(&corners);
+    changed[15].shape = hull(&farther);
+    changed[16].shape = hull(&aside);
+    changed[17].shape = hull(&corners[1..]);
     let mut hashes: Vec<_> = changed.into_iter().map(hash).collect();
     hashes.push(hash(body));
     hashes.sort_unstable();
     hashes.dedup();
-    assert_eq!(hashes.len(), 15);
+    assert_eq!(hashes.len(), 19);
 }
 
 #[test]
@@ -186,9 +199,16 @@ fn a_body_that_is_gone_leaves_nothing_to_the_step_that_follows() {
 #[test]
 fn parts_added_removed_and_moved_since_leave_no_trace() {
     let (mut world, walls) = (world(), ground());
+    let mut random = Random(6);
     let ids: Vec<_> = common::furniture(30)
         .into_iter()
-        .map(|(body, parts)| slime_physics::World::add(&mut world, body, &parts).unwrap())
+        .enumerate()
+        .map(|(rank, (body, mut parts))| {
+            if rank % 2 == 1 {
+                parts = common::in_stone(&mut random, parts);
+            }
+            slime_physics::World::add(&mut world, body, &parts).unwrap()
+        })
         .collect();
     run(&mut world, &walls, 90);
     let copy = world.snapshot();
@@ -197,12 +217,12 @@ fn parts_added_removed_and_moved_since_leave_no_trace() {
         world.restore(&copy);
         for &id in ids.iter().step_by(2) {
             let parts: Vec<_> = world.parts(id).collect();
-            let (last, part) = parts[parts.len() - 1];
+            let (last, part) = parts[parts.len() - 1].clone();
             let raised = Part {
                 position: part.position + Vec3::Y * 0.2,
                 ..part
             };
-            world.add_part(id, raised).unwrap();
+            world.add_part(id, raised.clone()).unwrap();
             world.set_part(parts[0].0, raised).unwrap();
             world.remove_part(last).unwrap();
         }
@@ -229,20 +249,23 @@ fn the_hash_sees_the_last_bit_of_every_part() {
         world.hash()
     };
     let more = |number: f32| f32::from_bits(number.to_bits() + 1);
-    let mut changed = [part; 5];
+    let mut changed = [(); 5].map(|()| part.clone());
     changed[0].position.x = more(1.0);
     changed[1].rotation = Quat::from_rotation_y(1e-3);
     changed[2].mass = more(100.0);
     changed[3].surface.friction = more(0.6);
     changed[4].shape = boxed(Vec3::new(0.5, 0.5, more(0.5)));
     let other = Part::default();
-    let mut hashes: Vec<_> = changed.iter().map(|part| hash(&[other, *part])).collect();
+    let mut hashes: Vec<_> = changed
+        .iter()
+        .map(|part| hash(&[other.clone(), part.clone()]))
+        .collect();
     // Without it, as it was, before the other, and twice.
     for parts in [
-        &[other][..],
-        &[other, part],
-        &[part, other],
-        &[other, part, part],
+        &[other.clone()][..],
+        &[other.clone(), part.clone()],
+        &[part.clone(), other.clone()],
+        &[other, part.clone(), part],
     ] {
         hashes.push(hash(parts));
     }

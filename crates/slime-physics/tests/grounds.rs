@@ -9,7 +9,8 @@ use std::f32::consts::TAU;
 
 use common::hills::Hills;
 use common::{
-    Body, G, Random, World, at, boxed, floor, furniture, ground, heap, mixed, nothing, run, world,
+    Body, G, Random, Weighed, World, at, boxed, floor, furniture, ground, heap, mixed, nothing,
+    run, world,
 };
 use slime_math::{DVec3, Quat, Vec3};
 use slime_physics::{Ground, Part, Settings, Shape, Surface, Triangles, Walls};
@@ -31,8 +32,8 @@ fn level(spacing: f32) -> Ground {
     }
 }
 
-/// A box, a plank, a ball, a rod that lies and one that stands.
-fn shapes() -> [(&'static str, Shape, Quat); 6] {
+/// A box, a plank, a ball, a rod that lies and one that rolls, then hulls: of the corners of a plank, and a wedge.
+fn shapes() -> [(&'static str, Shape, Quat); 8] {
     let rod = Shape::Capsule {
         half_length: 0.5,
         radius: 0.2,
@@ -50,31 +51,50 @@ fn shapes() -> [(&'static str, Shape, Quat); 6] {
             Quat::from_rotation_y(1.0),
         ),
         ("ball", Shape::Ball { radius: 0.3 }, Quat::IDENTITY),
-        ("rod", rod, Quat::from_rotation_z(1.570_796_4)),
+        ("rod", rod.clone(), Quat::from_rotation_z(1.570_796_4)),
         (
             "rod that rolls",
             rod,
             Quat::from_rotation_y(1.2) * Quat::from_rotation_z(1.570_796_4),
         ),
+        (
+            "hull of a plank",
+            common::box_of_corners(Vec3::new(1.5, 0.05, 0.2)),
+            Quat::from_rotation_y(1.0),
+        ),
+        ("wedge", wedge(), Quat::from_rotation_y(0.7)),
     ]
 }
 
+/// A hull a metre long, which lies on a face 0.6 m wide and whose crest is 0.4 m over it, to one side. Its origin is its centre of mass.
+fn wedge() -> Shape {
+    let corners = [-0.5, 0.5].map(|x| {
+        let corner = |y, z| Vec3::new(x, y, z);
+        [corner(-0.1, -0.3), corner(-0.1, 0.3), corner(0.3, 0.1)]
+    });
+    common::around_its_centre(corners.as_flattened())
+}
+
 /// How far under its centre the lowest place of a shape is, so turned.
-fn lowest(shape: Shape, rotation: Quat) -> f64 {
+fn lowest(shape: &Shape, rotation: Quat) -> f64 {
     let up = rotation.inverse() * Vec3::Y;
-    f64::from(match shape {
+    f64::from(match *shape {
         Shape::Box { half_size } => up.abs().dot(half_size),
         Shape::Ball { radius } => radius,
         Shape::Capsule {
             half_length,
             radius,
         } => up.y.abs() * half_length + radius,
+        Shape::Hull(ref hull) => {
+            let under = hull.corners().map(|corner| -up.dot(corner));
+            under.fold(f32::NEG_INFINITY, f32::max)
+        }
     })
 }
 
 /// How hard a shape of a kilogram is to turn around each of its axes.
-fn inertia(shape: Shape) -> Vec3 {
-    match shape {
+fn inertia(shape: &Shape) -> Vec3 {
+    match *shape {
         Shape::Box { half_size: h } => {
             let s = h * h;
             Vec3::new(s.y + s.z, s.x + s.z, s.x + s.y) / 3.0
@@ -88,13 +108,14 @@ fn inertia(shape: Shape) -> Vec3 {
             let (along, whole) = (0.5 * radius * radius, half_length + radius);
             Vec3::new(whole * whole / 3.0, along, whole * whole / 3.0)
         }
+        Shape::Hull(_) => unimplemented!("what a hull weighs"),
     }
 }
 
 /// How much a body may give, in J for each kilogram, by its height and its speeds.
 fn energy(body: &Body) -> f64 {
     let spin = body.rotation.inverse() * body.angular_velocity;
-    let turning = (spin * spin).dot(inertia(body.shape));
+    let turning = (spin * spin).dot(inertia(&body.shape));
     body.position.y * G + 0.5 * body.linear_velocity.length_squared() + 0.5 * f64::from(turning)
 }
 
@@ -125,18 +146,18 @@ fn what_slides_over_level_triangles_goes_as_on_a_slab() {
     for (name, shape, rotation) in shapes() {
         for friction in [0.0, 0.3] {
             let body = Body {
-                shape,
+                shape: shape.clone(),
                 rotation,
                 linear_velocity: DVec3::new(4.0, 0.0, 1.7),
                 surface: Surface {
                     friction,
                     ..Surface::default()
                 },
-                ..at(-6.0, lowest(shape, rotation), -3.0)
+                ..at(-6.0, lowest(&shape, rotation), -3.0)
             };
-            let expected = goes(body, &slab, 150);
+            let expected = goes(body.clone(), &slab, 150);
             for spacing in [0.1, 0.37, 1.0, 3.0, 40.0, 1000.0] {
-                let found = goes(body, &on([level(spacing)]), 150);
+                let found = goes(body.clone(), &on([level(spacing)]), 150);
                 let (far, turned) = apart(&found, &expected);
                 assert!(
                     far < 0.01 && turned < 0.02,
@@ -155,26 +176,26 @@ fn nothing_stops_at_the_seam_of_two_grounds() {
             let along = DVec3::new(f64::from(rank % 10) - 5.0, 0.0, f64::from(rank / 10) - 1.0);
             Ground {
                 position: along * 2.0 - DVec3::Y * step * f64::from(rank),
-                ..ground
+                ..ground.clone()
             }
         }))
     };
     let slab = common::ground();
     for (name, shape, rotation) in shapes() {
         let body = Body {
-            shape,
+            shape: shape.clone(),
             rotation,
             linear_velocity: DVec3::new(4.0, 0.0, 0.3),
             surface: Surface {
                 friction: 0.0,
                 ..Surface::default()
             },
-            ..at(-7.0, lowest(shape, rotation), -0.4)
+            ..at(-7.0, lowest(&shape, rotation), -0.4)
         };
-        let expected = goes(body, &slab, 180);
+        let expected = goes(body.clone(), &slab, 180);
         // Each lower than the last by what floats apart when places are rounded.
         for step in [0.0, 1e-6] {
-            let (far, turned) = apart(&goes(body, &tiles(step), 180), &expected);
+            let (far, turned) = apart(&goes(body.clone(), &tiles(step), 180), &expected);
             assert!(
                 far < 0.01 && turned < 0.02,
                 "{name}, {step} m lower at each: {far} m and {turned} rad apart"
@@ -373,12 +394,15 @@ fn a_rock_of_triangles_is_held_from_and_struck_on_every_side() {
     // On its top, each shape rests.
     for (name, shape, rotation) in shapes() {
         let body = Body {
-            shape,
+            shape: shape.clone(),
             rotation,
-            ..at(0.1, 1.0 + lowest(shape, rotation) + 0.2, 0.15)
+            ..at(0.1, 1.0 + lowest(&shape, rotation) + 0.2, 0.15)
         };
-        let last = *goes(body, &rock(Quat::IDENTITY), 240).last().unwrap();
-        let over = last.position.y - 1.0 - lowest(shape, last.rotation);
+        let last = goes(body, &rock(Quat::IDENTITY), 240)
+            .last()
+            .unwrap()
+            .clone();
+        let over = last.position.y - 1.0 - lowest(&shape, last.rotation);
         assert!(over.abs() < 0.003, "{name}: {over} m over the rock");
         assert!(
             last.linear_velocity.length() < 0.01,
@@ -391,7 +415,7 @@ fn a_rock_of_triangles_is_held_from_and_struck_on_every_side() {
         let mut any = || DVec3::new(random.within(1.0), random.within(1.0), random.within(1.0));
         let (from, turn) = (any().normalize() * 4.0, any() * 3.0);
         let [(_, shape, _), ..] = shapes();
-        let shape = [shape, Shape::Ball { radius: 0.3 }][usize::from(turn.x > 0.0)];
+        let shape = [shape, Shape::Ball { radius: 0.3 }][usize::from(turn.x > 0.0)].clone();
         let body = Body {
             shape,
             position: from,
@@ -444,6 +468,40 @@ fn from_cube(body: &Body) -> f64 {
             let along = (-40..=40).map(|step| body.position + half * (f64::from(step) / 40.0));
             along.map(outside).fold(f64::INFINITY, f64::min) - f64::from(radius)
         }
+        Shape::Hull(ref hull) => {
+            let size = hull.corners().map(Vec3::length).fold(0.0, f32::max);
+            let least = outside(body.position) - f64::from(size);
+            if least > 0.0 {
+                return least;
+            }
+            let corners: Vec<DVec3> = hull
+                .corners()
+                .map(|corner| body.position + rotation * corner.as_dvec3())
+                .collect();
+            let faces = Weighed::of(hull).faces;
+            let own = faces.iter().map(|(normal, ..)| rotation * *normal);
+            let between = (0..corners.len()).flat_map(|rank| {
+                let from = corners[rank];
+                corners[rank + 1..].iter().map(move |to| *to - from)
+            });
+            let edges: Vec<DVec3> = between.collect();
+            let edges = edges
+                .iter()
+                .flat_map(|edge| axes.map(|axis| axis.cross(*edge)))
+                .flat_map(|way| [way, -way]);
+            let ways = axes
+                .into_iter()
+                .chain(axes.map(|axis| -axis))
+                .chain(own)
+                .chain(edges);
+            // Out of the hull: how far along it the cube begins after the hull ends.
+            let gaps = ways.filter_map(DVec3::try_normalize).map(|way| {
+                let ends = corners.iter().map(|corner| way.dot(*corner));
+                let wide = way.x.abs() + way.y.abs() + way.z.abs();
+                -wide - ends.fold(f64::NEG_INFINITY, f64::max)
+            });
+            gaps.fold(f64::NEG_INFINITY, f64::max)
+        }
     }
 }
 
@@ -465,7 +523,7 @@ fn what_passes_beside_a_rock_is_not_touched() {
         let (aim, turn, way) = (any(1.8), any(3.0), any(1.0).normalize());
         let speed = [3.0, 30.0, 150.0][rank % 3];
         let body = Body {
-            shape: shapes()[rank % 6].1,
+            shape: shapes()[rank % shapes().len()].1.clone(),
             position: aim - way * 6.0,
             rotation: Quat::from_scaled_axis(turn.as_vec3()),
             linear_velocity: way * speed,
@@ -473,11 +531,14 @@ fn what_passes_beside_a_rock_is_not_touched() {
         };
         let far = (0..=1_200).map(|step| {
             let position = body.position + way * (0.01 * f64::from(step));
-            from_cube(&Body { position, ..body })
+            from_cube(&Body {
+                position,
+                ..body.clone()
+            })
         });
         let nearest = far.fold(f64::INFINITY, f64::min);
         let mut world = common::weightless();
-        let id = world.add(body).unwrap();
+        let id = world.add(body.clone()).unwrap();
         run(
             &mut world,
             &rocks[rank % 2],
@@ -536,7 +597,7 @@ fn a_plate_on_triangles_bears_what_lies_on_it() {
         assert!(moved.length() < 0.01, "the plate moved by {moved}");
         for (id, body) in world.bodies() {
             assert!(
-                speed(&body.apart().0) < trembles,
+                speed(&body.clone().apart().0) < trembles,
                 "one still moves: {body:?}"
             );
             assert!(id == plate || body.position.y > 0.68, "one fell: {body:?}");
@@ -565,13 +626,13 @@ fn a_slope_of_triangles_holds_what_a_slab_does() {
             let turned = rotation * turned;
             let up = rotation.as_dquat() * DVec3::Y;
             let body = Body {
-                shape,
+                shape: shape.clone(),
                 rotation: turned,
-                position: up * lowest(shape, rotation.inverse() * turned),
+                position: up * lowest(&shape, rotation.inverse() * turned),
                 surface,
                 ..Body::default()
             };
-            let (found, expected) = (goes(body, &triangles, 120), goes(body, &slab, 120));
+            let (found, expected) = (goes(body.clone(), &triangles, 120), goes(body, &slab, 120));
             let (far, angle) = apart(&found, &expected);
             assert!(
                 far < 0.02 && angle < 0.05,
@@ -599,7 +660,7 @@ fn a_ground_holds_ten_million_kilometres_away() {
             linear_velocity: DVec3::ZERO,
             ..body
         };
-        *goes(body, &on([ground]), 40).last().unwrap()
+        goes(body, &on([ground]), 40).last().unwrap().clone()
     };
     for seed in 0..40 {
         let (near, away) = (goes_at(DVec3::ZERO, seed), goes_at(far, seed));
@@ -620,14 +681,14 @@ fn a_triangle_as_wide_as_a_country_holds() {
     let walls = on([Triangles::new(&corners, &[[0, 1, 2]]).unwrap().into()]);
     for (name, shape, rotation) in shapes() {
         for place in [DVec3::ZERO, DVec3::new(-8e5, 0.0, 5e5)] {
-            let height = lowest(shape, rotation);
+            let height = lowest(&shape, rotation);
             let body = Body {
-                shape,
+                shape: shape.clone(),
                 rotation,
                 position: place + DVec3::Y * (height + 0.1),
                 ..Body::default()
             };
-            let last = *goes(body, &walls, 120).last().unwrap();
+            let last = goes(body, &walls, 120).last().unwrap().clone();
             let moved = last.position - place - DVec3::Y * height;
             assert!(moved.length() < 0.005, "{name} at {place}: {moved}");
         }
@@ -643,10 +704,10 @@ fn a_ground_holds_on_its_front_alone() {
         linear_velocity: DVec3::Y * 12.0,
         ..at(0.2, -2.0, 0.1)
     };
-    let top = goes(rising, &walls, 40);
+    let top = goes(rising.clone(), &walls, 40);
     assert!(top.iter().any(|body| body.position.y > 1.0));
     // And holds what falls back.
-    let last = *goes(rising, &walls, 400).last().unwrap();
+    let last = goes(rising, &walls, 400).last().unwrap().clone();
     assert!((last.position.y - 0.5).abs() < 0.005, "{last:?}");
 }
 
@@ -681,7 +742,7 @@ fn what_is_thrown_fast_does_not_go_through() {
                     let own = turned.as_dquat();
                     let mut world = common::weightless();
                     let body = Body {
-                        shape,
+                        shape: shape.clone(),
                         rotation: *turned * Quat::from_scaled_axis(turn),
                         linear_velocity: own * DVec3::new(3.0, -speed, 2.0),
                         position: own * DVec3::Y * 3.0,
@@ -735,9 +796,15 @@ fn a_sheet_of_two_sides_holds_from_both() {
                     ..Settings::default()
                 })
                 .unwrap();
-                let height = lowest(shape, rotation);
+                // From under the sheet, it falls up.
+                let over = if side > 0.0 {
+                    Quat::IDENTITY
+                } else {
+                    Quat::from_array([1.0, 0.0, 0.0, 0.0])
+                };
+                let height = lowest(&shape, over * rotation);
                 let body = Body {
-                    shape,
+                    shape: shape.clone(),
                     rotation,
                     linear_velocity: DVec3::NEG_Y * (side * speed),
                     ..at(0.2, side * (height + 0.5), 0.3)
@@ -745,7 +812,7 @@ fn a_sheet_of_two_sides_holds_from_both() {
                 let id = world.add(body).unwrap();
                 run(&mut world, &sheet, 240);
                 let last = world.body(id).unwrap();
-                let over = last.position.y * side - lowest(shape, last.rotation);
+                let over = last.position.y * side - lowest(&shape, over * last.rotation);
                 assert!(
                     over.abs() < 0.005,
                     "{name}, {speed} m/s, side {side}: {over} m over"
@@ -761,19 +828,19 @@ fn a_plank_that_spins_strikes_by_its_ends() {
     let shape = boxed(Vec3::new(1.5, 0.05, 0.2));
     let deepest = |walls: &Walls, body| {
         let depths = goes(body, walls, 90);
-        let depth = |body: &Body| lowest(shape, body.rotation) - body.position.y;
+        let depth = |body: &Body| lowest(&shape, body.rotation) - body.position.y;
         depths.iter().map(depth).fold(f64::NEG_INFINITY, f64::max)
     };
     let (slab, level) = (common::ground(), on([level(0.4)]));
     for rank in 0..24_u8 {
         let body = Body {
-            shape,
+            shape: shape.clone(),
             rotation: Quat::from_rotation_y(0.3 * f32::from(rank)),
             angular_velocity: Quat::from_rotation_y(0.3 * f32::from(rank))
                 * Vec3::new(0.0, 1.0, 6.0 + f32::from(rank)),
             ..at(0.0, 1.0 + 0.03 * f64::from(rank), 0.0)
         };
-        let (found, expected) = (deepest(&level, body), deepest(&slab, body));
+        let (found, expected) = (deepest(&level, body.clone()), deepest(&slab, body));
         assert!(
             found < expected.max(0.01) * 1.5,
             "{rank}: {found} m deep, {expected} in a slab"
@@ -1124,7 +1191,7 @@ fn small_and_thin_things_do_not_go_through() {
             );
             DVec3::new(x, y, z)
         };
-        let (name, shape) = things[rank % 6];
+        let (name, shape) = things[rank % 6].clone();
         let (fall, spin) = [(5.0, 3.0), (17.0, 15.0), (150.0, 20.0)][rank / 6 % 3];
         let body = Body {
             shape,
@@ -1134,7 +1201,10 @@ fn small_and_thin_things_do_not_go_through() {
             linear_velocity: any(2.0) - DVec3::Y * fall,
             ..at(0.1, 2.0, 0.2)
         };
-        for (step, after) in goes(body, &walls[rank / 18 % 2], 60).iter().enumerate() {
+        for (step, after) in goes(body.clone(), &walls[rank / 18 % 2], 60)
+            .iter()
+            .enumerate()
+        {
             if after.position.abs().max_element() > 19.0 {
                 // It slides out of the ground.
                 break;
@@ -1165,8 +1235,8 @@ fn a_rod_through_a_wide_triangle_is_pushed_out() {
             ..at(random.within(15.0), 0.001, random.within(15.0))
         };
         for walls in &walls {
-            let after = goes(body, walls, 1)[0];
-            let least = |body: &Body| body.position.y - lowest(body.shape, body.rotation);
+            let after = goes(body.clone(), walls, 1)[0].clone();
+            let least = |body: &Body| body.position.y - lowest(&body.shape, body.rotation);
             assert!(
                 least(&after) > least(&body),
                 "it goes on down: {body:?}, then {after:?}"
@@ -1214,7 +1284,7 @@ fn beside_a_rim(x: f64, y: f64, turned: f32) -> (DVec3, Vec3) {
         rotation: Quat::from_rotation_z(turned),
         ..at(x, y, 0.3)
     };
-    let after = goes(rod, &on([sheet.into()]), 1)[0];
+    let after = goes(rod, &on([sheet.into()]), 1)[0].clone();
     (
         after.linear_velocity + DVec3::Y * G / 60.0,
         after.angular_velocity,
@@ -1247,9 +1317,9 @@ fn the_strongest_pull_stops_at_a_ground() {
         let [on_ground, on_slab] = [on([level(1.0)]), ground()].map(|walls| {
             let mut world = World::new(settings).unwrap();
             let body = Body {
-                shape,
+                shape: shape.clone(),
                 rotation,
-                ..at(0.3, lowest(shape, rotation) + 0.6, 0.2)
+                ..at(0.3, lowest(&shape, rotation) + 0.6, 0.2)
             };
             let id = world.add(body).unwrap();
             world.step(&walls);
@@ -1367,16 +1437,16 @@ fn nothing_is_pressed_through_a_ground() {
     let walls = on([level(1.0)]);
     let mut random = Random(5);
     for rank in 0..if cfg!(debug_assertions) { 24 } else { 1_200 } {
-        let shape = things[rank % 4];
+        let shape = things[rank % 4].clone();
         let lies = match shape {
             Shape::Capsule { .. } => Quat::from_rotation_z(TAU / 4.0),
             _ => Quat::IDENTITY,
         };
-        let high = 2.0 * lowest(shape, lies);
+        let high = 2.0 * lowest(&shape, lies);
         let (mass, from) = [(10.0, 0.0), (50.0, 0.0), (300.0, 3.0), (2_000.0, 0.0)][rank / 4 % 4];
         let mut world = world();
         let thing = Body {
-            shape,
+            shape: shape.clone(),
             rotation: lies,
             mass: 0.5,
             ..at(0.0, 0.5 * high, 0.0)
@@ -1388,7 +1458,7 @@ fn nothing_is_pressed_through_a_ground() {
             rotation: Quat::from_rotation_y(random.within(3.0) as f32),
             ..at(random.within(0.2), high + 0.25 + from, random.within(0.2))
         };
-        world.add(crate_over).unwrap();
+        world.add(crate_over.clone()).unwrap();
         for step in 0..120 {
             world.step(&walls);
             let height = world.body(id).unwrap().position.y;
@@ -1415,7 +1485,7 @@ fn what_strikes_a_ground_goes_on_along_it() {
             DVec3::new(x, y, random.within(most))
         };
         let body = Body {
-            shape: arrow,
+            shape: arrow.clone(),
             mass: 0.05,
             rotation: Quat::from_scaled_axis(any(3.0).as_vec3()),
             angular_velocity: any(10.0).as_vec3(),
@@ -1423,7 +1493,7 @@ fn what_strikes_a_ground_goes_on_along_it() {
             ..at(0.0, 1.5, 0.0)
         };
         let (mut still, mut before) = (0, body.position);
-        for after in goes(body, &walls, 120) {
+        for after in goes(body.clone(), &walls, 120) {
             let is_nailed =
                 after.position.distance(before) < 1e-6 && after.angular_velocity.length() > 1.0;
             still = if is_nailed { still + 1 } else { 0 };
@@ -1469,7 +1539,7 @@ fn a_body_astride_a_post_falls_freely() {
 
 /// How far a body goes from where the other of these floors takes it, within two seconds.
 fn off(body: Body, floor: &Walls, other: &Walls) -> f64 {
-    apart(&goes(body, floor, 120), &goes(body, other, 120)).0
+    apart(&goes(body.clone(), floor, 120), &goes(body, other, 120)).0
 }
 
 /// A floor of boards, 20 m long, a side of each on the next: of these widths, over and over.
@@ -1523,14 +1593,14 @@ fn nothing_stops_at_a_narrow_triangle() {
                     DVec3::new(0.1, 0.0, 1.0),
                 ] {
                     let body = Body {
-                        shape,
+                        shape: shape.clone(),
                         rotation,
                         linear_velocity: way * 4.0,
                         surface: Surface {
                             friction,
                             ..Surface::default()
                         },
-                        ..at(-4.0 * way.x, lowest(shape, rotation), -4.0 * way.z)
+                        ..at(-4.0 * way.x, lowest(&shape, rotation), -4.0 * way.z)
                     };
                     let far = off(body, &walls, &common::ground());
                     assert!(far < 0.01, "{name} on {floor}, {friction}, {way}: {far} m");
@@ -1558,7 +1628,7 @@ fn nothing_stops_at_a_narrow_triangle() {
 #[test]
 fn what_is_behind_a_ground_is_left_there() {
     for (name, shape, rotation) in shapes() {
-        let high = lowest(shape, rotation);
+        let high = lowest(&shape, rotation);
         let body = Body {
             shape,
             rotation,
@@ -1573,7 +1643,7 @@ fn what_is_behind_a_ground_is_left_there() {
                 ..flat
             };
             let walls = common::ground().with_grounds([sheet]).unwrap();
-            let far = off(body, &walls, &common::ground());
+            let far = off(body.clone(), &walls, &common::ground());
             assert!(far < 1e-6, "{name} under {over} m: {far} m");
         }
     }

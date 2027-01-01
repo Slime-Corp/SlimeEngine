@@ -9,11 +9,13 @@ use slime_math::{DVec3, Mat3, Vec3};
 
 use crate::body::{BodyId, PartId, Refused, Surface};
 use crate::bounds::{Bounds, Through, Tree};
-use crate::collide::Turned;
+use crate::collide::{Turned, Whole};
 use crate::ground::Laid;
+use crate::hull::Hull;
 use crate::layers::Layers;
 use crate::near::put;
 use crate::ray::{Entry, Line, Ray, TURNED};
+use crate::shape::Shape;
 use crate::state::State;
 use crate::triangles::Corners;
 use crate::walls::Walls;
@@ -57,7 +59,7 @@ pub struct Sight {
 }
 
 /// A part of a body, as it was looked at.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Seen {
     body: BodyId,
     part: PartId,
@@ -66,6 +68,8 @@ struct Seen {
     /// From there to its own centre.
     arm: Vec3,
     shape: Turned,
+    /// If it is one.
+    hull: Option<Hull>,
     surface: Surface,
     layers: Layers,
 }
@@ -138,12 +142,19 @@ struct Shown<'a> {
 }
 
 enum Form<'a> {
-    Shape(&'a Turned),
+    Shape(Whole<'a>),
     /// Of this ground.
     Triangle(&'a Laid, Corners),
 }
 
 impl Seen {
+    fn whole(&self) -> Whole<'_> {
+        Whole {
+            turned: &self.shape,
+            solid: self.hull.as_ref().map(Hull::solid),
+        }
+    }
+
     fn shown(&self) -> Shown<'_> {
         Shown {
             what: Struck::Part {
@@ -152,7 +163,7 @@ impl Seen {
             },
             position: self.position,
             arm: self.arm.as_dvec3(),
-            form: Form::Shape(&self.shape),
+            form: Form::Shape(self.whole()),
             surface: &self.surface,
             layers: self.layers,
         }
@@ -165,7 +176,7 @@ fn shown_wall(walls: &Walls, rank: u32) -> Shown<'_> {
         what: Struck::Wall(rank as usize),
         position: wall.position,
         arm: DVec3::ZERO,
-        form: Form::Shape(&wall.shape),
+        form: Form::Shape(wall.whole()),
         surface: &wall.surface,
         layers: wall.layers,
     }
@@ -192,7 +203,7 @@ fn shown_triangle(ground: &Laid, rank: u32, index: u32) -> Shown<'_> {
 impl Shown<'_> {
     fn hit(&self, line: &Line, entry: &Entry) -> Hit {
         let (at, axes) = match self.form {
-            Form::Shape(shape) => (self.arm + entry.at, &shape.axes.as_dmat3()),
+            Form::Shape(shape) => (self.arm + entry.at, &shape.turned.axes.as_dmat3()),
             Form::Triangle(ground, _) => (ground.axes * entry.at, &ground.axes),
         };
         Hit {
@@ -243,17 +254,22 @@ impl Shown<'_> {
 }
 
 impl Form<'_> {
-    /// By how it is turned, then by its sizes, or by its corners. A shape is before a triangle.
+    /// By how it is turned, then by its sizes, or by its corners. A shape is before a triangle, and one that is not a hull before the hull that has its sizes.
     fn order(&self, other: &Self) -> Ordering {
         let sizes = |shape: &Turned| {
             let [x, y, z] = shape.half_size.to_array();
             [x, y, z, shape.radius].map(f64::from)
         };
         match (self, other) {
-            (Self::Shape(one), Self::Shape(two)) => {
+            (Self::Shape(whole), Self::Shape(other)) => {
+                let (one, two) = (whole.turned, other.turned);
                 let turns = |shape: &Turned| shape.axes.to_cols_array().map(f64::from);
                 first_unlike(&turns(one), &turns(two))
                     .then_with(|| first_unlike(&sizes(one), &sizes(two)))
+                    .then_with(|| match (whole.solid, other.solid) {
+                        (Some(one), Some(two)) => one.order(two),
+                        (one, two) => one.is_some().cmp(&two.is_some()),
+                    })
             }
             (Self::Triangle(one, corners), Self::Triangle(two, others)) => {
                 let numbers =
@@ -298,14 +314,23 @@ impl Sight {
             let axes = Mat3::from_quat(pose.rotation);
             let (_, arm, shape) = put(&piece.part, state.matters[body].centre, &axes);
             self.largest = self.largest.max(shape.farthest());
+            let whole = Whole {
+                turned: &shape,
+                solid: piece.part.shape.solid(),
+            };
             self.bounds
-                .push(Bounds::around(pose.position + arm.as_dvec3(), &shape));
+                .push(Bounds::around(pose.position + arm.as_dvec3(), whole));
+            let hull = match &piece.part.shape {
+                Shape::Hull(hull) => Some(hull.clone()),
+                _ => None,
+            };
             self.parts.push(Seen {
                 body: state.id(body),
                 part: state.part_id(rank),
                 position: pose.position,
                 arm,
                 shape,
+                hull,
                 surface: piece.part.surface,
                 layers: piece.part.layers,
             });
@@ -385,7 +410,7 @@ impl Sight {
         let is_excepted =
             |what: Struck| matches!(what, Struck::Part { body, .. } if filter.except == Some(body));
         // The way from a body to the line's beginning is exact on the grid: the same ray gives the same distance wherever the two are.
-        let mut look = |shape: &Turned, shown: Shown<'a>| {
+        let mut look = |shape: Whole, shown: Shown<'a>| {
             if shown.layers.meet(filter.layers)
                 && !is_excepted(shown.what)
                 && let Some(entry) = line.enter(shape, (line.from - shown.position) - shown.arm)
@@ -396,12 +421,12 @@ impl Sight {
         };
         let through = Through::new(line.from, line.direction, margin(walls.largest));
         let mut left = walls.tree().along(&through, line.length, |rank| {
-            look(&walls.get(rank).shape, shown_wall(walls, rank))
+            look(walls.get(rank).whole(), shown_wall(walls, rank))
         });
         let through = Through::new(line.from, line.direction, margin(self.largest));
         left = self.tree.along(&through, left, |rank| {
             let seen = &self.parts[rank as usize];
-            look(&seen.shape, seen.shown())
+            look(seen.whole(), seen.shown())
         });
         let is_seen = |ground: &Laid| ground.layers.meet(filter.layers);
         walls.along_grounds(line, left, true, is_seen, |ground, rank, entry, index| {
@@ -417,7 +442,8 @@ mod tests {
     use slime_math::Quat;
 
     use super::*;
-    use crate::{Body, Ground, Part, Settings, Shape, Triangles, Wall, World};
+    use crate::hull::CUBE;
+    use crate::{Body, Ground, Hull, Part, Settings, Shape, Triangles, Wall, World};
 
     /// SplitMix64.
     struct Random(u64);
@@ -452,9 +478,19 @@ mod tests {
         fn shape(&mut self, most: f32) -> Shape {
             let mut size = || most * 0.5_f32.powi((self.next() % 6) as i32);
             match [size(), size(), size(), size()] {
-                [x, y, z, kind] if kind > most * 0.1 => Shape::Box {
-                    half_size: Vec3::new(x, y, z),
-                },
+                [x, y, z, kind] if kind > most * 0.1 => {
+                    let half_size = Vec3::new(x, y, z);
+                    match self.next() % 3 {
+                        0 => Shape::Box { half_size },
+                        // As the box but for its being a hull, told from elsewhere, then a hull of fewer corners.
+                        kind => {
+                            let away = (self.vector() * 4.0).round().as_vec3() * 0.25;
+                            let corners = CUBE.corners().skip(3 * (kind as usize - 1));
+                            let corners = corners.map(|corner| corner * half_size + away);
+                            Shape::Hull(Hull::new(&corners.collect::<Vec<_>>()).unwrap())
+                        }
+                    }
+                }
                 [radius, half_length, z, _] if z > most * 0.2 => Shape::Capsule {
                     half_length,
                     radius,
@@ -547,10 +583,10 @@ mod tests {
     fn shapes<'a>(
         sight: &'a Sight,
         walls: &'a Walls,
-    ) -> impl Iterator<Item = (&'a Turned, Shown<'a>)> {
-        let parts = sight.parts.iter().map(|seen| (&seen.shape, seen.shown()));
+    ) -> impl Iterator<Item = (Whole<'a>, Shown<'a>)> {
+        let parts = sight.parts.iter().map(|seen| (seen.whole(), seen.shown()));
         let walls =
-            (0..walls.count()).map(|rank| (&walls.get(rank).shape, shown_wall(walls, rank)));
+            (0..walls.count()).map(|rank| (walls.get(rank).whole(), shown_wall(walls, rank)));
         parts.chain(walls)
     }
 
@@ -586,7 +622,8 @@ mod tests {
     fn ray(random: &mut Random, sight: &Sight, walls: &Walls, origin: DVec3) -> Ray {
         let count = sight.parts.len() + walls.count() as usize;
         let rank = (random.next() % count as u64) as usize;
-        let (shape, shown) = shapes(sight, walls).nth(rank).unwrap();
+        let (whole, shown) = shapes(sight, walls).nth(rank).unwrap();
+        let shape = whole.turned;
         let mut sides = random.vector().signum();
         if random.next().is_multiple_of(2) {
             sides.x = random.number();

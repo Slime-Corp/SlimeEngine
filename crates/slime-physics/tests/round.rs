@@ -26,7 +26,7 @@ fn surface(friction: f32, rolling: f32) -> Surface {
 fn roll_down(shape: Shape, angle: f32, heading: f32, held: Surface) -> (DVec3, DVec3, Body) {
     let radius = match shape {
         Shape::Ball { radius } | Shape::Capsule { radius, .. } => radius,
-        Shape::Box { .. } => panic!("it does not roll"),
+        Shape::Box { .. } | Shape::Hull(_) => panic!("it does not roll"),
     };
     let slope = Quat::from_rotation_y(heading) * Quat::from_rotation_z(-angle);
     let start = slope.as_dquat() * DVec3::new(0.0, f64::from(radius), 0.0);
@@ -64,7 +64,8 @@ fn a_ball_and_a_capsule_roll_down_a_slope() {
             for (angle, rolling) in [(0.1_f32, 0.0_f32), (0.3, 0.0), (0.3, 0.05), (0.5, 0.2)] {
                 let (sine, cosine) = f64::from(angle).sin_cos();
                 let pull = G * (sine - f64::from(rolling) * cosine) / (1.0 + inertia);
-                let (way, down, body) = roll_down(shape, angle, heading, surface(0.6, rolling));
+                let (way, down, body) =
+                    roll_down(shape.clone(), angle, heading, surface(0.6, rolling));
                 let (far, expected) = (way.dot(down), 2.0 * pull);
                 assert!(
                     (far / expected - 1.0).abs() < 0.005,
@@ -302,13 +303,13 @@ fn round_things_roll_and_slide_over_a_floor_in_several_pieces() {
         for (shape, rotation, radius, rolls) in [
             (BALL, Quat::IDENTITY, 0.3, true),
             (Shape::Ball { radius: 0.05 }, Quat::IDENTITY, 0.05, true),
-            (rod, across, 0.2, true),
-            (rod, along, 0.2, false),
+            (rod.clone(), across, 0.2, true),
+            (rod.clone(), along, 0.2, false),
         ] {
             for speed in [0.5, 5.0, 15.0] {
                 for start in 0..starts {
                     let body = Body {
-                        shape,
+                        shape: shape.clone(),
                         rotation,
                         linear_velocity: DVec3::X * speed,
                         angular_velocity: if rolls {
@@ -324,7 +325,7 @@ fn round_things_roll_and_slide_over_a_floor_in_several_pieces() {
                     };
                     let [there, expected] = [&pieces, &whole].map(|walls| {
                         let mut world = world();
-                        let id = world.add(body).unwrap();
+                        let id = world.add(body.clone()).unwrap();
                         let mut highest = 0.0_f64;
                         for _ in 0..60 {
                             world.step(walls);
@@ -391,7 +392,7 @@ fn two_balls_that_strike_aside_part_as_the_book_says() {
             let thrown = Body {
                 position: DVec3::new(-3.0, aside, 0.0),
                 linear_velocity: DVec3::X * speed,
-                ..struck
+                ..struck.clone()
             };
             let [thrown, struck] = [thrown, struck].map(|body| world.add(body).unwrap());
             run(&mut world, &nothing(), 90);
@@ -471,7 +472,15 @@ fn a_body_whose_shape_changes_where_it_lies_stays_there() {
         .unwrap();
     for shape in shapes {
         let body = world.body(id).unwrap();
-        world.set(id, Body { shape, ..body }).unwrap();
+        world
+            .set(
+                id,
+                Body {
+                    shape: shape.clone(),
+                    ..body
+                },
+            )
+            .unwrap();
         for step in 0..60 {
             world.step(&walls);
             let place = world.body(id).unwrap().position;
@@ -516,7 +525,7 @@ fn capsules_land_and_lie_still() {
                 ..at(0.0, 2.0, 0.0)
             };
             let mut world = world();
-            let id = world.add(body).unwrap();
+            let id = world.add(body.clone()).unwrap();
             let before = energy(&body, inertia);
             for step in 0..900 {
                 world.step(&walls);
@@ -548,7 +557,7 @@ fn logs(shape: Shape, apart: f64, height: f64, along_x: bool) -> [Body; 2] {
     [-apart, apart].map(|aside| {
         let (x, z) = if along_x { (0.0, aside) } else { (aside, 0.0) };
         Body {
-            shape,
+            shape: shape.clone(),
             rotation: if along_x {
                 Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * along_z
             } else {
@@ -582,7 +591,7 @@ fn round_things_bear_and_are_borne() {
     let mut parted = Vec::new();
     for level in 0..5 {
         let height = 0.6 * f64::from(level);
-        parted.extend(logs(rod, 0.4, height + 0.1, level % 2 == 1));
+        parted.extend(logs(rod.clone(), 0.4, height + 0.1, level % 2 == 1));
         parted.push(crate_of(Vec3::new(0.6, 0.2, 0.6), 20.0, height + 0.4));
     }
     // Logs piled in a wedge, four, three, two and one, between two posts.
@@ -590,7 +599,12 @@ fn round_things_bear_and_are_borne() {
     for row in 0..4 {
         for column in 0..4 - row {
             let across = 0.2 * (f64::from(column) + 0.5 * f64::from(row)) - 0.3;
-            let [mut log, _] = logs(rod, 0.0, 0.1 + 0.1 * 3.0_f64.sqrt() * f64::from(row), false);
+            let [mut log, _] = logs(
+                rod.clone(),
+                0.0,
+                0.1 + 0.1 * 3.0_f64.sqrt() * f64::from(row),
+                false,
+            );
             log.position.x = across;
             wedge.push(log);
         }
@@ -621,7 +635,7 @@ fn round_things_bear_and_are_borne() {
             .unwrap();
             let ids: Vec<_> = bodies
                 .iter()
-                .map(|&body| world.add(body).unwrap())
+                .map(|body| world.add(body.clone()).unwrap())
                 .collect();
             let places = |world: &World| -> Vec<DVec3> {
                 let of = |&id: &BodyId| world.body(id).unwrap().position;
@@ -664,7 +678,7 @@ fn a_rod_that_hangs_over_a_rim_stays() {
             rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
             ..at(aside, 0.15, 0.0)
         };
-        let id = world.add(rod).unwrap();
+        let id = world.add(rod.clone()).unwrap();
         for step in 0..1_200 {
             world.step(&walls);
             let moved = world.body(id).unwrap().position.distance(rod.position);

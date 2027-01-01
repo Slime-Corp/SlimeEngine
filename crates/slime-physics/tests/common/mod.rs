@@ -5,11 +5,11 @@ pub mod hills;
 
 use std::ops::{Deref, DerefMut};
 
-use slime_math::{DVec3, Quat, Vec3};
-use slime_physics::{BodyId, Part, PartId, Refused, Settings, Shape, Surface, Wall, Walls};
+use slime_math::{DMat3, DVec3, Quat, Vec3};
+use slime_physics::{BodyId, Hull, Part, PartId, Refused, Settings, Shape, Surface, Wall, Walls};
 
 /// A body of one shape, at its origin, all in one: what most tests throw, set and read. `slime_physics` has a body and its parts apart.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Body {
     pub position: DVec3,
     pub rotation: Quat,
@@ -134,12 +134,12 @@ pub fn boxed(half_size: Vec3) -> Shape {
 
 /// The half-size of a body that is a box.
 pub fn half_size(body: &Body) -> Vec3 {
-    half_size_of(body.shape)
+    half_size_of(&body.shape)
 }
 
-fn half_size_of(shape: Shape) -> Vec3 {
+fn half_size_of(shape: &Shape) -> Vec3 {
     match shape {
-        Shape::Box { half_size } => half_size,
+        Shape::Box { half_size } => *half_size,
         shape => panic!("not a box: {shape:?}"),
     }
 }
@@ -231,7 +231,7 @@ pub fn mixed(count: usize) -> Vec<Body> {
     for (rank, body) in bodies.iter_mut().enumerate() {
         let Vec3 { x, y, .. } = half_size(body);
         body.shape = match rank % 3 {
-            0 => body.shape,
+            0 => continue,
             1 => Shape::Ball { radius: x },
             _ => Shape::Capsule {
                 half_length: y,
@@ -319,7 +319,7 @@ pub fn change_parts(world: &mut slime_physics::World) {
         let (part, first) = world.parts(id).next().unwrap();
         let raised = Part {
             position: first.position + Vec3::Y * 0.1,
-            ..first
+            ..first.clone()
         };
         world.set_part(part, raised).unwrap();
         world.add_part(id, first).unwrap();
@@ -333,12 +333,12 @@ pub fn change_parts(world: &mut slime_physics::World) {
 pub fn furniture(count: usize) -> Vec<(slime_physics::Body, Vec<Part>)> {
     let bodies = heap(count).into_iter().enumerate();
     let furnished = bodies.map(|(rank, whole)| {
-        let (body, part) = whole.apart();
+        let (body, part) = whole.clone().apart();
         let half = half_size(&whole);
         let sized = |parts: Vec<Part>| -> Vec<Part> {
             let smaller = parts.into_iter().map(|part| Part {
                 position: part.position * 0.6,
-                shape: boxed(half_size_of(part.shape) * 0.6),
+                shape: boxed(half_size_of(&part.shape) * 0.6),
                 surface: whole.surface,
                 ..part
             });
@@ -392,5 +392,169 @@ impl Random {
     /// A number between −`most` and `most`.
     pub fn within(&mut self, most: f64) -> f64 {
         ((self.next() >> 11) as f64 / (1_u64 << 52) as f64 - 1.0) * most
+    }
+}
+
+/// A hull of the corners of a box of this half-size.
+pub fn box_of_corners(half_size: Vec3) -> Shape {
+    let sides = [-1.0, 1.0];
+    let corners = sides.map(|x| sides.map(|y| sides.map(|z| Vec3::new(x, y, z) * half_size)));
+    Shape::Hull(Hull::new(corners.as_flattened().as_flattened()).unwrap())
+}
+
+/// A stone within a box of this half-size, of 5 to 24 corners or so.
+pub fn stone(random: &mut Random, half_size: Vec3) -> Shape {
+    loop {
+        // A few points may all but be in a plane.
+        if let Ok(hull) = Hull::new(&on_an_egg(random, half_size)) {
+            return Shape::Hull(hull);
+        }
+    }
+}
+
+/// The hull of some corners of this one and of those opposite: its centre of mass is at its origin to the last bit.
+pub fn both_ways(hull: &Hull) -> Shape {
+    let points: Vec<Vec3> = hull
+        .corners()
+        .take(20)
+        .flat_map(|corner| [corner, -corner])
+        .collect();
+    Shape::Hull(Hull::new(&points).unwrap())
+}
+
+/// The same, told from its centre of mass: where its body is, then, is where that centre is.
+pub fn rock(random: &mut Random, half_size: Vec3) -> Shape {
+    around_its_centre(&on_an_egg(random, half_size))
+}
+
+/// From 5 to 34 points on the egg that fills a box of this half-size.
+fn on_an_egg(random: &mut Random, half_size: Vec3) -> Vec<Vec3> {
+    let count = 5 + random.next() as usize % 30;
+    let mut number = || random.within(1.0);
+    let mut way = || DVec3::new(number(), number(), number()).normalize_or(DVec3::X);
+    (0..count).map(|_| way().as_vec3() * half_size).collect()
+}
+
+/// The hull of these points, moved so that its centre of mass is at its origin.
+pub fn around_its_centre(points: &[Vec3]) -> Shape {
+    let centre = Weighed::of(&Hull::new(points).unwrap()).centre.as_vec3();
+    let points: Vec<Vec3> = points.iter().map(|point| *point - centre).collect();
+    Shape::Hull(Hull::new(&points).unwrap())
+}
+
+/// Makes a stone as large of every box among these parts.
+pub fn in_stone(random: &mut Random, mut parts: Vec<Part>) -> Vec<Part> {
+    for part in &mut parts {
+        if let Shape::Box { half_size } = part.shape {
+            part.shape = stone(random, half_size);
+        }
+    }
+    parts
+}
+
+/// What a hull is, worked out from its corners alone, by looking at every plane that has three of them.
+pub struct Weighed {
+    /// Each face: the direction out of it, how far that way it is, and its corners as they turn.
+    pub faces: Vec<(DVec3, f64, Vec<DVec3>)>,
+    pub volume: f64,
+    pub centre: DVec3,
+    /// How hard a kilogram of it is to turn around its centre.
+    pub inertia: DMat3,
+}
+
+impl Weighed {
+    pub fn of(hull: &Hull) -> Self {
+        let corners: Vec<DVec3> = hull.corners().map(Vec3::as_dvec3).collect();
+        let size = corners.iter().map(|at| at.length()).fold(0.0, f64::max);
+        // What an `f32` rounds: what is out of a plane by more makes another.
+        let level = 1e-6 * size;
+        let mut faces: Vec<(DVec3, f64, Vec<DVec3>)> = Vec::new();
+        let mut planes = Vec::new();
+        for (i, &a) in corners.iter().enumerate() {
+            for (j, &b) in corners.iter().enumerate().skip(i + 1) {
+                for &c in &corners[j + 1..] {
+                    let across = (b - a).cross(c - a);
+                    for normal in [across, -across] {
+                        let Some(normal) = normal.try_normalize() else {
+                            continue;
+                        };
+                        let height = normal.dot(a);
+                        if corners
+                            .iter()
+                            .all(|at| normal.dot(*at) < height + 0.5 * level)
+                        {
+                            planes.push((across.length(), normal, height, [a, b, c]));
+                        }
+                    }
+                }
+            }
+        }
+        // The widest first: each plane takes those that are all but it.
+        planes.sort_by(|one, other| other.0.total_cmp(&one.0));
+        for (_, normal, height, its) in planes {
+            let is_of = |rim: &Vec<DVec3>| its.iter().all(|at| rim.contains(at));
+            if faces
+                .iter()
+                .any(|(other, _, rim)| other.dot(normal) > 0.0 && is_of(rim))
+            {
+                continue;
+            }
+            let mut rim: Vec<DVec3> = corners
+                .iter()
+                .copied()
+                .filter(|at| normal.dot(*at) > height - level)
+                .collect();
+            let middle = rim.iter().copied().sum::<DVec3>() / rim.len() as f64;
+            let right = normal.any_orthonormal_vector();
+            let up = normal.cross(right);
+            rim.sort_by(|one, other| {
+                let turn = |at: &DVec3| up.dot(*at - middle).atan2(right.dot(*at - middle));
+                turn(one).total_cmp(&turn(other))
+            });
+            faces.push((normal, height, rim));
+        }
+        // Pyramids from the middle of the corners to each triangle of each face.
+        let middle = corners.iter().copied().sum::<DVec3>() / corners.len() as f64;
+        let (mut volume, mut moment) = (0.0, DVec3::ZERO);
+        let mut pyramids = Vec::new();
+        for (_, _, rim) in &faces {
+            for next in 1..rim.len() - 1 {
+                let [a, b, c] = [rim[0], rim[next], rim[next + 1]].map(|at| at - middle);
+                let its = a.dot(b.cross(c)) / 6.0;
+                volume += its;
+                moment += (a + b + c) * (its / 4.0);
+                pyramids.push((its, [a, b, c]));
+            }
+        }
+        let centre = moment / volume;
+        // Each as four points that weigh a twentieth of it, at its corners, and one that weighs the rest in its middle: what is the same to turn.
+        let mut inertia = DMat3::ZERO;
+        let mut add = |mass: f64, at: DVec3| {
+            let away = at - centre;
+            let product = DMat3::from_cols(away * away.x, away * away.y, away * away.z);
+            inertia =
+                inertia + (DMat3::IDENTITY * away.length_squared() - product) * (mass / volume);
+        };
+        for (its, [a, b, c]) in pyramids {
+            for at in [DVec3::ZERO, a, b, c] {
+                add(its / 20.0, at);
+            }
+            add(its * 0.8, (a + b + c) / 4.0);
+        }
+        Self {
+            faces,
+            volume,
+            centre: centre + middle,
+            inertia,
+        }
+    }
+
+    /// How far a place is out of the planes of the faces: below zero within.
+    pub fn over(&self, place: DVec3) -> f64 {
+        let over = self
+            .faces
+            .iter()
+            .map(|(normal, height, _)| normal.dot(place) - height);
+        over.fold(f64::NEG_INFINITY, f64::max)
     }
 }
