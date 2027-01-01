@@ -41,7 +41,8 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
 - **It is never told better than it is.** A run that ended without a word counts as a crash, and its time, unknown, is not counted; a crash is counted before its folder is removed, and one whose report waits to be written once it is. The hours are those that
   the program was open, the machine awake.
 - **A file of hours that does not read, or of a later version, is left as it is,** and nothing is counted: it is never begun again from zero.
-- **A run that ends by an error that it tells is no crash,** as when the GPU is lost for good: it told the person why. **The hours of a run that a tool started are not counted,** an agent's being no person's use and Play's trials; its crash is.
+- **A run that ends by an error that it tells is no crash (owner, 2027-01-01),** as when the GPU is lost for good: it told the person why. Refused: counting each end that the person did not ask for.
+- **The hours of a run that a tool started are not counted,** an agent's being no person's use and Play's trials; its crash is.
   Agents that crash may so make the share worse than the person knew it, never better.
 - **The editor's programs share one count,** as they share the budget; each game has its own.
 
