@@ -340,7 +340,7 @@ pub(super) fn panics(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The names in `directory` that start with `start`, sorted; none where it cannot be read.
+/// The names in `directory` that start with `start`, in the order of their letters; none where it cannot be read.
 pub(super) fn names_in(directory: &Path, start: &str) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(directory)
         .into_iter()

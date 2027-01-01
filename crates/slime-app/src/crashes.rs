@@ -60,8 +60,8 @@ struct Run {
 }
 
 /// The crash reports of the program, kept from [`keep_crash_reports`] until this is dropped, which
-/// says that the program ended well, unless a panic ended its run or unwinds: hold it until `main`
-/// returns. `std::process::exit` drops nothing, and the run then counts as a crash.
+/// says that the program ended well, unless a panic ended its run or unwinds, or a thread crashed: hold
+/// it until `main` returns. `std::process::exit` drops nothing, and the run then counts as a crash.
 #[derive(Debug)]
 #[must_use = "dropped at once, it says that the program ended"]
 pub struct CrashReports {
@@ -87,8 +87,10 @@ impl CrashReports {
 ///   by the next start, from what it wrote while it lived: one that crashed by a signal, or by an
 ///   exception on Windows, as it touches memory that it may not, wrote what and where as the system
 ///   told it, then ended as it would have; one that was killed, or that Windows ended by a fast
-///   fail, as Rust's abort does there, ended *without a word*. A run that a tool started with a
-///   token and that ends so is not reported: the tool, which may have killed it, sees how it ended.
+///   fail, as Rust's abort does there, ended *without a word*.
+/// - A run that a tool started, with a token, and that ends without a word is not reported: the
+///   tool, which may have killed it, sees how it ended. Nor does its start report the person's runs,
+///   which wait for the person's next one.
 /// - A report holds how the run ended, its last panics with their backtraces, the versions, the
 ///   system, the GPU and its driver, and the last lines of the log, as
 ///   [`LOG_ENV_VAR`](crate::LOG_ENV_VAR) filters it. The person's home folder is written `~`.
@@ -239,7 +241,7 @@ fn settle(directory: &Path, by_a_tool: bool) -> Vec<Unended> {
             tracing::warn!(%error, "a run's folder stays: {}", path.display());
         }
     }
-    remove_older_reports(directory, &unended);
+    remove_older_reports(directory);
     unended
 }
 
@@ -311,17 +313,15 @@ fn hold_hours(directory: &Path) -> Option<HeldFile> {
     }
 }
 
-/// Removes the reports of `directory` but the [`REPORTS_KEPT`] newest, by their names, which start
-/// with their time, and those of `told`, whose time a clock that was behind may have made old.
-fn remove_older_reports(directory: &Path, told: &[Unended]) {
-    let reports = folder::names_in(directory, REPORT);
+/// Removes the reports of `directory` but the [`REPORTS_KEPT`] last written. Their names do not say
+/// which those are: a clock that was behind makes the time in one older than it is.
+fn remove_older_reports(directory: &Path) {
+    let written = |name: &String| fs::metadata(directory.join(name)).and_then(|it| it.modified());
+    let mut reports = folder::names_in(directory, REPORT);
+    reports.sort_by_cached_key(|name| written(name).ok());
     let older = reports.len().saturating_sub(REPORTS_KEPT);
     for name in &reports[..older] {
-        let path = directory.join(name);
-        if told.iter().any(|run| run.report.as_ref() == Some(&path)) {
-            continue;
-        }
-        if let Err(error) = fs::remove_file(path) {
+        if let Err(error) = fs::remove_file(directory.join(name)) {
             tracing::warn!(%error, "an older crash report stays: {name}");
         }
     }
@@ -466,11 +466,16 @@ mod tests {
         let directory = Directory::new("behind");
         for day in 0..REPORTS_KEPT {
             let name = format!("{REPORT}2026010{}T00000{}Z-1.txt", day / 10, day % 10);
-            fs::write(directory.0.join(name), b"a report").expect("written");
+            let report = fs::File::create(directory.0.join(name)).expect("made");
+            let yesterday = SystemTime::now() - Duration::from_secs(86_400);
+            report.set_modified(yesterday).expect("its time set");
         }
         directory.run("19700101T000000Z-1", b"# run 1\nstarted 0\n");
         let unended = settle(&directory.0, false);
         let report = unended[0].report.as_ref().expect("a report");
+        assert!(report.exists(), "{}", report.display());
+        // Nor by a later start.
+        assert_eq!(settle(&directory.0, false), []);
         assert!(report.exists(), "{}", report.display());
     }
 

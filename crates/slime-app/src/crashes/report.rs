@@ -83,7 +83,9 @@ pub(super) fn text(facts: &Facts, path: &Path) -> String {
     // Where the home is a link, the system names the executable by where it leads.
     let real = home.as_ref().and_then(|home| fs::canonicalize(home).ok());
     let homes = [real, home.map(PathBuf::from)].into_iter().flatten();
-    let homes: Vec<String> = homes.map(|home| home.display().to_string()).collect();
+    let homes: Vec<String> = homes
+        .map(|home| plain(&home.display().to_string()))
+        .collect();
     without_the_person(&text, &homes, user.as_deref())
 }
 
@@ -96,9 +98,18 @@ const SYSTEMS_REPORT: &str = if cfg!(target_os = "linux") {
     "The system may know more, in its own reports."
 };
 
-/// `text`, the home folder, by each of its paths `homes`, written `~`, and a folder of the name of `user`, as where a disk
-/// is mounted, `<user>`. A path is also found with its `\` doubled, as Rust's debug form writes them, or
-/// written `/`, which Windows takes too, and there whatever the case of its letters.
+/// `path` as a person writes it, without what Windows puts before one whose links it followed.
+fn plain(path: &str) -> String {
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    }
+}
+
+/// `text`, the home folder, by each of its paths `homes`, written `~`, and a folder of the name of
+/// `user`, as where a disk is mounted, `<user>`. A path is also found with its `\` doubled, as
+/// Rust's debug form writes them, or written `/`, which Windows takes too, and there whatever the
+/// case of its letters, those of ASCII alone.
 fn without_the_person(text: &str, homes: &[String], user: Option<&str>) -> String {
     let mut text = text.to_owned();
     let homes = homes
@@ -226,6 +237,13 @@ mod tests {
         // An environment that names neither changes nothing, nor does a home at the root.
         assert_eq!(without_the_person("/a/b", &[], None), "/a/b");
         assert_eq!(hidden("/a/b", "/", ""), "/a/b");
+    }
+
+    #[test]
+    fn a_path_whose_links_were_followed_is_written_as_a_person_does() {
+        assert_eq!(plain(r"\\?\D:\Real\Ann"), r"D:\Real\Ann");
+        assert_eq!(plain(r"\\?\UNC\server\homes\ann"), r"\\server\homes\ann");
+        assert_eq!(plain("/home/ann"), "/home/ann");
     }
 
     #[test]

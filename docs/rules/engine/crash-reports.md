@@ -33,15 +33,16 @@ an error is on [the page of errors](errors.md). `slime_app::keep_crash_reports` 
 - **Nothing.** A tester reads a report and attaches it to an issue. Its first lines say so, and that the log's lines may name their files.
 - **The person's home folder is written `~`,** by where a link leads too, **and a folder of their name `<user>`.** The report holds neither the command line nor the environment. On systems that have
   modes, the crash directory is the person's alone.
-- **It is bounded:** the last 200 lines of the log, which a run keeps in 128 KiB, and its last 4 panics; the 20 newest reports are kept.
+- **It is bounded:** the last 200 lines of the log, which a run keeps in 128 KiB, and its last 4 panics; the 20 reports last written are kept.
 
 ## The hours
 
 - **A crash takes one hour from the hours of use:** the share without a crash, which [the quality bar](../../quality-bar.md) wants at 99.9 %, is one crash in 1,000 hours at most. The log says it at each start.
-- **It is never told better than it is.** A run that ended without a word counts as a crash, and its time, unknown, is not counted; a crash is counted before its folder is removed. The hours are those that
+- **It is never told better than it is.** A run that ended without a word counts as a crash, and its time, unknown, is not counted; a crash is counted before its folder is removed, and one whose report waits to be written once it is. The hours are those that
   the program was open, the machine awake.
 - **A file of hours that does not read, or of a later version, is left as it is,** and nothing is counted: it is never begun again from zero.
-- **A run that ends by an error that it tells is no crash,** as when the GPU is lost for good: it told the person why. **The hours of a run that a tool started are not counted,** since no person used it, unless it crashed.
+- **A run that ends by an error that it tells is no crash,** as when the GPU is lost for good: it told the person why. **The hours of a run that a tool started are not counted,** unless it crashed: an agent's are no person's use, and Play's
+  runs are trials. Agents that crash may so make the share worse than the person knew it, never better.
 - **The editor's programs share one count,** as they share the budget; each game has its own.
 
 ## Not built yet
