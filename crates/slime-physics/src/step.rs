@@ -126,7 +126,7 @@ impl Scratch {
             self.keep(team, state);
             self.move_bodies(team, state);
             if !walls.grounds().is_empty() {
-                self.crossing.end(team, state, walls, &self.placed);
+                self.crossing.end(team, state, walls);
             }
         });
     }

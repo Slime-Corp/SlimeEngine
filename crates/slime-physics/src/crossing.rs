@@ -8,14 +8,14 @@ use slime_math::{DVec3, Quat, Vec3};
 use slime_tasks::Team;
 
 use crate::body::bounded_velocity;
-use crate::near::Placed;
 use crate::ray::Line;
 use crate::sight::first_unlike;
-use crate::state::{State, Velocity};
+use crate::state::{Pose, State, Velocity};
 use crate::step::BLOCK;
 use crate::walls::Walls;
 
-/// How far over a ground, in metres, what went into it is brought back, and what ends nearer: more than what a place loses on its grid, ten million kilometres from the origin.
+/// How far over the plane of a triangle, in metres, what went into it is brought back. Half of it is far more than what a place loses on its grid, ten million kilometres from
+/// the origin: what comes down nearer than that to the plane is brought back too.
 const OVER: f64 = 1e-4;
 
 /// How many times the parts of a body are looked at, each time that one of them brought it back.
@@ -33,7 +33,7 @@ pub(crate) struct Crossing {
 /// How a body is brought back.
 struct Back {
     body: usize,
-    way: DVec3,
+    pose: Pose,
     /// Out of the grounds that it went into.
     out: Vec<DVec3>,
     /// Whether it is still in one: it is wedged between several.
@@ -54,18 +54,17 @@ impl Crossing {
     }
 
     /// Brings back the bodies that went into a ground since. One that is wedged is put where the step found it, still: it was over them all there.
-    pub fn end(&self, team: &Team, state: &mut State, walls: &Walls, placed: &[Placed]) {
+    pub fn end(&self, team: &Team, state: &mut State, walls: &Walls) {
         let blocks = self.before.chunks(BLOCK).enumerate();
         let found = team.map(blocks, |(block, before)| {
             let bodies = (block * BLOCK..).zip(before);
-            let found = bodies
-                .filter_map(|(body, &(before, _))| self.back(body, before, state, walls, placed));
+            let found = bodies.filter_map(|(body, &before)| self.back(body, before, state, walls));
             found.collect::<Vec<_>>()
         });
         for back in found.into_iter().flatten() {
             let Back {
                 body,
-                way,
+                pose,
                 out,
                 is_wedged,
             } = back;
@@ -79,7 +78,7 @@ impl Crossing {
                 };
                 continue;
             }
-            state.poses[body].advance(way);
+            state.poses[body] = pose;
             let linear = &mut state.velocities[body].linear;
             for out in out {
                 *linear -= out * linear.dot(out).min(0.0);
@@ -91,32 +90,31 @@ impl Crossing {
     fn back(
         &self,
         body: usize,
-        before: DVec3,
+        before: (DVec3, Quat),
         state: &State,
         walls: &Walls,
-        placed: &[Placed],
     ) -> Option<Back> {
-        let pose = &state.poses[body];
         let mut back = Back {
             body,
-            way: DVec3::ZERO,
+            pose: state.poses[body],
             out: Vec::new(),
             is_wedged: true,
         };
         for _ in 0..ROUNDS {
             let known = back.out.len();
             for part in state.parts_of(body) {
-                let here = &placed[part];
                 let centre = state.pieces[part].part.position - state.matters[body].centre;
-                let from = before + here.arm.as_dvec3();
-                let to = pose.position + back.way + (pose.rotation * centre).as_dvec3();
-                let way = to - from;
+                // A step begins to the bit where the one before ended, or a part might be over a ground as the one ends, and behind it as the other begins.
+                let at =
+                    |position: DVec3, rotation: Quat| position + (rotation * centre).as_dvec3();
+                let from = at(before.0, before.1);
+                let way = at(back.pose.position, back.pose.rotation) - from;
                 // All that rests stops here.
                 if way.length() + OVER < f64::from(self.clear[body]) {
                     continue;
                 }
                 if let Some((deep, out)) = walls.entered(from, way) {
-                    back.way += out * (deep + OVER);
+                    back.pose.advance(out * (deep + OVER));
                     back.out.push(out);
                 }
             }
@@ -130,8 +128,8 @@ impl Crossing {
 }
 
 impl Walls {
-    /// How far what goes this way from there ends behind the plane of the first triangle that it goes into, and the direction out of it; nothing if it goes into none. What is
-    /// brought back so, and not to where it went in, keeps its way along the ground.
+    /// How far what goes this way from there ends behind the plane of the first triangle that it goes into, and the direction out of it; nothing if it goes into none. One
+    /// that it ends over, by less than half of [`OVER`], counts as gone into. What is brought back so, and not to where it went in, keeps its way along the ground.
     fn entered(&self, from: DVec3, way: DVec3) -> Option<(f64, DVec3)> {
         let length = way.length();
         if length == 0.0 {
@@ -140,9 +138,10 @@ impl Walls {
         let line = Line {
             from,
             direction: way / length,
-            // What ends right in a ground would begin there, and be on neither side.
-            length: length + OVER,
+            // What goes on so for as long again would be in what it ends over.
+            length: 2.0 * length + OVER,
         };
+        let deep_of = |distance: f64, out: DVec3| (distance - length) * out.dot(line.direction);
         let mut first: Option<(f64, DVec3)> = None;
         self.along_grounds(
             &line,
@@ -154,6 +153,9 @@ impl Walls {
                 let out = ground.axes * entry.normal.unwrap_or(DVec3::ZERO).normalize_or_zero();
                 let numbers = |(distance, out): (f64, DVec3)| [distance, out.x, out.y, out.z];
                 let found = (entry.distance, out);
+                if deep_of(entry.distance, out) <= -0.5 * OVER {
+                    return first.map_or(line.length, |(distance, _)| distance);
+                }
                 let nearest = match first {
                     Some(first) if first_unlike(&numbers(first), &numbers(found)).is_le() => first,
                     _ => found,
@@ -162,18 +164,16 @@ impl Walls {
                 nearest.0
             },
         );
-        first.map(|(distance, out)| ((distance - length) * out.dot(line.direction), out))
+        first.map(|(distance, out)| (deep_of(distance, out), out))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use slime_math::Mat3;
     use slime_tasks::Priority;
 
     use super::*;
     use crate::body::{Body, Part};
-    use crate::collide::Turned;
     use crate::ground::Ground;
     use crate::shape::Shape;
     use crate::triangles::Triangles;
@@ -207,18 +207,12 @@ mod tests {
             ..Body::default()
         };
         state.add(&body, &parts).expect("two plates");
-        let axes = Mat3::from_quat(rotation);
-        let placed = parts.map(|part| Placed {
-            shape: Turned::new(&shape, axes),
-            arm: axes * part.position,
-            ..Placed::default()
-        });
         let mut crossing = Crossing::default();
         crossing.begin(&state);
         crossing.clear.push(clear);
         state.poses[0].advance(up * -0.003);
         slime_tasks::team(Priority::Frame, 1, |team| {
-            crossing.end(team, &mut state, &walls, &placed);
+            crossing.end(team, &mut state, &walls);
         });
         let height = state.poses[0].position.dot(up);
         (height, state.velocities[0].linear, up)
@@ -234,6 +228,93 @@ mod tests {
         assert!(speed.length() > 0.05, "it slides on: {speed}");
         // Nor is what goes less far than anything is near looked at, which is all that rests.
         assert!(goes_down(0.005, slow).0 < -0.0019);
+    }
+
+    #[test]
+    fn each_part_ends_over_the_ground_by_as_much_as_places_lose() {
+        let level = Triangles::from_heights(3, 1_000.0, &[0.0; 9]).expect("a level ground");
+        for far in [0.0, 1e6, 1e10] {
+            let corner = DVec3::new(far, 0.0, far);
+            let ground = Ground {
+                position: corner - DVec3::new(1_000.0, 0.0, 1_000.0),
+                ..level.clone().into()
+            };
+            let none = Walls::new([]).expect("no wall");
+            let walls = none.with_grounds([ground]).expect("a level ground");
+            for rank in 0..400 {
+                // A sheet at each end of a rod, or of a kilometre: both over the ground, then slid along it while it comes down and leans.
+                let share = |step: f64| (f64::from(rank) * step).fract();
+                let arm = [0.5, 3.0, 400.0][rank as usize % 3];
+                let parts = [-arm, arm].map(|x| Part {
+                    position: Vec3::X * x,
+                    shape: Shape::Box {
+                        half_size: Vec3::new(0.3, 0.001, 0.3),
+                    },
+                    ..Part::default()
+                });
+                let body = Body {
+                    position: corner + DVec3::Y * (2.0 * OVER * (1.0 + share(0.618))),
+                    rotation: Quat::from_rotation_y(6.0 * share(0.414) as f32),
+                    linear_velocity: DVec3::new(8.0, -0.01, 0.0),
+                    ..Body::default()
+                };
+                let mut state = State::new(Vec3::ZERO, 1.0 / 60.0);
+                state.add(&body, &parts).expect("two sheets");
+                let mut crossing = Crossing::default();
+                crossing.begin(&state);
+                crossing.clear.push(0.0);
+                let down = -5.0 * OVER * share(0.732);
+                state.poses[0].advance(DVec3::new(0.13 * share(0.236), down, 0.0));
+                let lean = 2.0 * OVER * share(0.302) / f64::from(arm);
+                state.poses[0].rotation =
+                    (Quat::from_rotation_z(lean as f32) * body.rotation).normalize();
+                slime_tasks::team(Priority::Frame, 1, |team| {
+                    crossing.end(team, &mut state, &walls);
+                });
+                let pose = &state.poses[0];
+                for part in &parts {
+                    let height = pose.position.y + f64::from((pose.rotation * part.position).y);
+                    assert!(height > 0.4 * OVER, "{rank}, at {far} m: {height}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_ended_a_hair_over_the_ground_begins_over_it() {
+        let level = Triangles::from_heights(3, 1_000.0, &[0.0; 9]).expect("a level ground");
+        let ground = Ground {
+            position: DVec3::new(-1_000.0, 0.0, -1_000.0),
+            ..level.into()
+        };
+        let none = Walls::new([]).expect("no wall");
+        let walls = none.with_grounds([ground]).expect("a level ground");
+        let arm = Vec3::new(300.0, -200.0, 100.0);
+        let parts = [arm, -arm].map(|position| Part {
+            position,
+            ..Part::default()
+        });
+        for rank in 0..200 {
+            let angle = 0.0003 * rank as f32;
+            let body = Body {
+                rotation: Quat::from_scaled_axis(Vec3::new(angle, 2.0 * angle, 0.0)),
+                ..Body::default()
+            };
+            let mut state = State::new(Vec3::ZERO, 1.0 / 60.0);
+            state.add(&body, &parts).expect("two crates");
+            let low = |pose: &Pose| pose.position.y + f64::from((pose.rotation * arm).y);
+            state.poses[0].position.y -= low(&state.poses[0]) - 1e-9;
+            assert!(low(&state.poses[0]) > 0.0);
+            let mut crossing = Crossing::default();
+            crossing.begin(&state);
+            crossing.clear.push(0.0);
+            state.poses[0].position.y -= 0.001;
+            slime_tasks::team(Priority::Frame, 1, |team| {
+                crossing.end(team, &mut state, &walls);
+            });
+            let height = low(&state.poses[0]);
+            assert!(height > 0.4 * OVER, "{rank}: {height}");
+        }
     }
 
     #[test]

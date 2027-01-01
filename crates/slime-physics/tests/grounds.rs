@@ -1314,12 +1314,12 @@ fn no_part_of_a_body_goes_through() {
     }
 }
 
-/// A plate that nothing touches and that no ground is near, struck from above by what is heavy and fast: what a blow moves farther than was looked at ends over the ground
-/// all the same.
+/// A plate that nothing touches and that no ground is near, struck from right above by what is heavy and fast: what a blow moves farther than was looked at ends on the
+/// ground, neither under it nor still where it was.
 #[test]
 fn what_a_blow_throws_at_a_ground_does_not_go_through() {
     let walls = on([level(1.0)]);
-    for speed in [20.0, 60.0, 150.0] {
+    for speed in (20..=300).step_by(10).map(f64::from) {
         let mut world = common::weightless();
         let plate = Body {
             shape: boxed(Vec3::new(0.2, 0.01, 0.2)),
@@ -1338,6 +1338,10 @@ fn what_a_blow_throws_at_a_ground_does_not_go_through() {
             world.step(&walls);
             let height = world.body(id).unwrap().position.y;
             assert!(height > 0.0, "{height} m at step {step}, at {speed} m/s");
+            assert!(
+                step < 2 || height < 0.3,
+                "{height} m, left there by {speed} m/s"
+            );
         }
     }
 }
